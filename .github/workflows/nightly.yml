@@ -490,7 +490,7 @@ jobs:
     - uses: webfactory/ssh-agent@v0.10.0
       with:
             ssh-private-key: ${{ secrets.HEALTH_TESTS_SSH_KEY }}
-    - run: sudo apt -y install libpcap-dev
+    - run: sudo apt -y update && sudo apt -y install libpcap-dev
     - run: make -C test tutorials CFLAGS_EXTRA="${{ matrix.ssl }}" > log
     - if: success() || failure()
       run: |
