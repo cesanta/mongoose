@@ -181,7 +181,7 @@ static void mg_ws_cb(struct mg_connection *c, int ev, void *ev_data) {
       struct mg_ws_message m;
       size_t len;
       uint8_t final, op;
-      if (msk == c->is_client) {
+      if (msk == (bool) c->is_client) {
         mg_error(c, c->is_client ? "masked WS server frame"
                                  : "unmasked WS client frame");
         return;
