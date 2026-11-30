@@ -2,6 +2,7 @@
 #include "config.h"
 #include "printf.h"
 #include "sha256.h"
+#include "sntp.h"
 #include "tls.h"
 #include "tls_aes128.h"
 #include "tls_chacha20.h"

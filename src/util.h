@@ -3,8 +3,8 @@
 #include "arch.h"
 #include "config.h"
 #include "net.h"
-#include "sntp.h"
 #include "str.h"
+#include "timer.h"
 
 #if MG_ENABLE_ASSERT
 #include <assert.h>
