@@ -33796,15 +33796,16 @@ void mg_phy_init(struct mg_phy *phy, uint8_t phy_addr, uint8_t config) {
 
   if (config & MG_PHY_RGMII) {
     if (id1 == MG_PHY_YT85x && id2 == MG_PHY_YT8531) {
+      // assume PHY has been hardware strapped properly
+#if 0
       uint16_t value;
-      // TODO (robertc2000): Autonegotiation remains disabled after PHY is reset
-      // We temporarily force enabling autoneg, until a workaround is found.
       phy->write_reg(phy_addr, MG_PHY_REG_BCR, MG_BIT(12));
       phy->write_reg(phy_addr, MG_PHY_YT8531_REG_EXT_ADDR, 0xa003);
       value = phy->read_reg(phy_addr, MG_PHY_YT8531_REG_EXT_DATA);
       value &= (uint16_t) ~(MG_BIT(3) | MG_BIT(2) | MG_BIT(1) | MG_BIT(0));
       phy->write_reg(phy_addr, MG_PHY_YT8531_REG_EXT_DATA,
                      (uint16_t) (value | MG_BIT(1)));  // TXDLY: 2 * 150 ps
+#endif
     } else if (id1 == MG_PHY_DP83x && id2 == MG_PHY_DP83867) {
       phy->write_reg(phy_addr, 0x0d,
                      0x1f);  // write 0x10d to IO_MUX_CFG (0x0170)

@@ -21,7 +21,7 @@ SOURCES += cmsis_rt1186/devices/MIMXRT1186/drivers/fsl_ele_base_api.c
 SOURCES += cmsis_rt1186/devices/MIMXRT1186/drivers/fsl_s3mu.c
 SOURCES += cmsis_rt1186/devices/MIMXRT1186/drivers/fsl_trdc.c
 
-CFLAGS += -D__ATOLLIC__ -D__STARTUP_CLEAR_BSS -DMG_HAL_DISABLE_RANDOM
+CFLAGS += -D__ATOLLIC__ -D__STARTUP_CLEAR_BSS -DMG_HAL_DISABLE_RANDOM -DMG_HAL_ENABLE_PHY_STRAP
 
 all build: firmware.bin
 
