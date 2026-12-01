@@ -299,6 +299,7 @@ static inline void hal_system_init(void) {
   SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;
   __DSB();
   __ISB();
+  SRC_GENERAL_REG->SRMASK &= ~SRC_GENERAL_SRMASK_CM33_RESET_MASK_MASK; // enable reset request to propagate
 }
 
 static inline RGPIO_Type *hal_gpio_bank(uint16_t pin) {
