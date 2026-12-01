@@ -69,6 +69,7 @@ static bool mg_tcpip_driver_rw612_init(struct mg_tcpip_if *ifp) {
   ENET->MSCR = ((d->mdc_cr & 0x3f) << 1) | ((d->mdc_holdtime & 7) << 8);
   struct mg_phy phy = {eth_read_phy, eth_write_phy};
   mg_phy_init(&phy, d->phy_addr, 0);
+  mg_tcpip_call(ifp, MG_TCPIP_EV_PHY_INIT, &phy);
   ENET->ECR |= MG_BIT(0);  // reset ETH
 
   // initialize descriptors

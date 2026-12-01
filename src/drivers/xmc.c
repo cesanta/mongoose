@@ -89,6 +89,7 @@ static bool mg_tcpip_driver_xmc_init(struct mg_tcpip_if *ifp) {
   // init phy
   struct mg_phy phy = {eth_read_phy, eth_write_phy};
   mg_phy_init(&phy, d->phy_addr, MG_PHY_CLOCKS_MAC);
+  mg_tcpip_call(ifp, MG_TCPIP_EV_PHY_INIT, &phy);
 
   // configure MAC: DO, DM, FES, TC
   ETH0->MAC_CONFIGURATION = MG_BIT(13) | MG_BIT(11) | MG_BIT(14) | MG_BIT(24);
