@@ -1,5 +1,6 @@
 #pragma once
 
+#include "arch.h"
 #include "config.h"
 #include "net_builtin.h"
 
