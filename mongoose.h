@@ -4987,6 +4987,7 @@ extern struct mg_tcpip_spi mg_spi;
 
 
 
+
 #if MG_ENABLE_BSD_SOCKETS
 void mg_bsd_init(struct mg_mgr *);
 void mg_bsd_poll(struct mg_mgr *);
