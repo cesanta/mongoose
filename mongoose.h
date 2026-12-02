@@ -4801,6 +4801,7 @@ enum {
   MG_TCPIP_EV_STATE6_CHANGE,     // IPv6 link state changed       uint8_t *(&ifp->state6)
   MG_TCPIP_EV_PHY_RX,            // Radio frame received          struct mg_str *
   MG_TCPIP_EV_PHY_TX,            // Radio frame about to be sent  struct mg_str *
+  MG_TCPIP_EV_PHY_INIT,          // PHY initialised               struct mg_phy *
   MG_TCPIP_EV_USER               // Starting ID for user-defined events
 };
 // clang-format on
