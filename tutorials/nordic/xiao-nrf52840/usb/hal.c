@@ -40,19 +40,19 @@ void *_sbrk(int incr) {
   return prev_heap;
 }
 
-// Newlib stubs
+// Newlib stubs. Weak ones are replaced by littlefs, see MG_ENABLE_LFS
 struct stat;
-int _fstat(int fd, struct stat *st) {
+__attribute__((weak)) int _fstat(int fd, struct stat *st) {
   (void) fd, (void) st;
   return -1;
 }
 
-int _open(const char *path) {
+__attribute__((weak)) int _open(const char *path) {
   (void) path;
   return -1;
 }
 
-int _close(int fd) {
+__attribute__((weak)) int _close(int fd) {
   (void) fd;
   return -1;
 }
@@ -62,7 +62,7 @@ int _isatty(int fd) {
   return 1;
 }
 
-int _lseek(int fd, int ptr, int dir) {
+__attribute__((weak)) int _lseek(int fd, int ptr, int dir) {
   (void) fd, (void) ptr, (void) dir;
   return 0;
 }
@@ -80,12 +80,12 @@ int _getpid(void) {
   return -1;
 }
 
-int _write(int fd, char *ptr, int len) {
+__attribute__((weak)) int _write(int fd, char *ptr, int len) {
   (void) fd, (void) ptr, (void) len;
   return -1;
 }
 
-int _read(int fd, char *ptr, int len) {
+__attribute__((weak)) int _read(int fd, char *ptr, int len) {
   (void) fd, (void) ptr, (void) len;
   return -1;
 }
