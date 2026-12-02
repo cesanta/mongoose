@@ -8,7 +8,7 @@
 #include "ota.h"
 #include "printf.h"
 #include "rpc.h"
-#include "sntp.h"
+#include "timer.h"
 #include "tls.h"
 #include "url.h"
 #include "ws.h"
