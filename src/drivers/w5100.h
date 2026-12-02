@@ -6,7 +6,7 @@
 extern struct mg_tcpip_driver mg_tcpip_driver_w5100;
 
 // Initialises W5100 on mgr. The application defines
-// struct mg_tcpip_spi mg_spi
+// struct mg_spi mg_spi
 #define MG_TCPIP_DRIVER_W5100_INIT(mgr)                          \
   do {                                                           \
     static struct mg_tcpip_if mif_;                              \

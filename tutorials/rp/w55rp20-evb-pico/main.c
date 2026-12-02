@@ -151,7 +151,7 @@ static void spi_txn(void *arg, uint8_t *txdata, uint8_t *rxdata, size_t len) {
 }
 
 // SPI bus used by the W5500 driver, see MG_TCPIP_DRIVER_W5500_INIT
-struct mg_tcpip_spi mg_spi = {NULL, spi_begin, spi_end, spi_txn};
+struct mg_spi mg_spi = {NULL, spi_begin, spi_end, spi_txn};
 
 
 static void blink_task(void) {
