@@ -70,6 +70,15 @@ jobs:
         if [[ "${{ matrix.target }}" = ppc_* ]]; then export TFLAGS="$TFLAGS -D_FILE_OFFSET_BITS=64"; fi
         sudo apt -y update ; sudo apt -y install binfmt-support qemu-user-static && ./test/setup_mqtt_server.sh && docker run --rm --privileged multiarch/qemu-user-static --reset -p yes && make -C test ${{ matrix.target }}
 
+  p256_assembly:
+    runs-on: ubuntu-24.04
+    name: P256 Cortex-M
+    steps:
+    - uses: actions/checkout@v5
+      with: { fetch-depth: 2 }
+    - run: sudo apt -y update && sudo apt -y install gcc-arm-none-eabi qemu-system-arm
+    - run: make -C test/p256_assembly CFLAGS_EXTRA='-Wno-sign-conversion -Wno-conversion'
+
   mip:
     runs-on: ubuntu-latest
     strategy:
