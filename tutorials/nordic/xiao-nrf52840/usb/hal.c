@@ -2,7 +2,6 @@
 // All rights reserved
 
 #include "hal.h"
-#include <string.h>
 
 static volatile uint64_t s_ticks;  // Milliseconds since boot
 void SysTick_Handler(void) {       // SysTick IRQ handler, triggered every 1ms
@@ -11,20 +10,6 @@ void SysTick_Handler(void) {       // SysTick IRQ handler, triggered every 1ms
 
 uint64_t hal_get_tick(void) {
   return s_ticks;
-}
-
-// Mongoose time source, see MG_ENABLE_CUSTOM_MILLIS
-uint64_t mg_millis(void) {
-  return s_ticks;
-}
-
-// Mongoose random source, see MG_ENABLE_CUSTOM_RANDOM
-bool mg_random(void *buf, size_t len) {
-  for (size_t n = 0; n < len; n += sizeof(uint32_t)) {
-    uint32_t r = hal_rng_read();
-    memcpy((char *) buf + n, &r, n + sizeof(r) > len ? len - n : sizeof(r));
-  }
-  return true;
 }
 
 // Avoid pulling printf and friends in through assert()

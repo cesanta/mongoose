@@ -16,8 +16,9 @@ CFLAGS += -I. -I$(MGDIR) -Icmsis_core/CMSIS/Core/Include -Inrfx/mdk
 CFLAGS += -DNRF52840_XXAA -D__STARTUP_CLEAR_BSS -D__START=main -D__HEAP_SIZE=0
 CFLAGS += -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16
 CFLAGS += $(CFLAGS_EXTRA)
+CFLAGS += -DDASHBOARD_CONFIG  # Dashboard hooks in dashboard_config.h
 
-LDFLAGS ?= -Tlink.ld -nostdlib -nostartfiles --specs=nano.specs -lc -lm -lgcc
+LDFLAGS ?= -Tlink.ld -nostdlib -nostartfiles --specs=nano.specs -lc -lgcc
 LDFLAGS += -Wl,--gc-sections -Wl,-Map=$@.map
 
 SOURCES = hal.c main.c $(MGDIR)/mongoose.c
@@ -25,7 +26,7 @@ SOURCES += $(MGDIR)/tutorials/device-dashboard/full/dashboard.c
 SOURCES += $(MGDIR)/tutorials/device-dashboard/full/file_data.c
 SOURCES += nrfx/mdk/system_nrf52840.c nrfx/mdk/gcc_startup_nrf52840.S
 
-all build: firmware.hex
+all build: firmware.hex firmware.bin
 
 firmware.elf: cmsis_core nrfx $(SOURCES) $(wildcard *.h) link.ld Makefile
 	arm-none-eabi-gcc $(SOURCES) $(CFLAGS) $(LDFLAGS) -o $@
@@ -33,6 +34,10 @@ firmware.elf: cmsis_core nrfx $(SOURCES) $(wildcard *.h) link.ld Makefile
 
 firmware.hex: firmware.elf
 	arm-none-eabi-objcopy -O ihex $< $@
+
+# Raw image, starts at the application address 0x27000, see link.ld
+firmware.bin: firmware.elf
+	arm-none-eabi-objcopy -O binary $< $@
 
 firmware.zip: firmware.hex
 	$(NRFUTIL) dfu genpkg --dev-type 0x0052 --sd-req 0xFFFE --application $< $@
@@ -47,7 +52,7 @@ cmsis_core:
 nrfx:
 	git clone -q -c advice.detachedHead=false --depth 1 -b v2.11.0 https://github.com/NordicSemiconductor/nrfx $@
 
-$(MGDIR)/tutorials/device-dashboard/full/file_data.c:
+$(MGDIR)/tutorials/device-dashboard/full/file_data.c: $(MGDIR)/tutorials/device-dashboard/full/dashboard.html
 	cd $(dir $@) && $(MAKE) $(notdir $@)
 
 clean:
