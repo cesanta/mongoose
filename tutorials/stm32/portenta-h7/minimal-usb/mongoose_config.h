@@ -14,6 +14,12 @@
 #define MG_USB_DWC2_BASE USB1_OTG_HS_PERIPH_BASE  // OTG_HS
 #define MG_USB_DWC2_ULPI 1                        // External ULPI PHY
 
+// Filesystem on the on-board 16 MB flash, see main.c
+#define MG_ENABLE_LFS 1
+#define MG_LFS_SIZE (16 * 1024 * 1024)  // The whole chip
+#define MG_LFS_FLASH (&mg_flash_spi)
+extern struct mg_flash mg_flash_spi;
+
 // Static device address; the driver serves DHCP to the USB host. Remove
 // these to get an address over DHCP instead, e.g. from Internet Sharing
 #define MG_TCPIP_IP MG_IPV4(192, 168, 7, 1)

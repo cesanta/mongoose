@@ -287,7 +287,7 @@ void mg_dash_init(struct mg_mgr *mgr) {
   MG_DASH_ADD_FIELD_SET(&s_dash, &set_graph);
   MG_DASH_ADD_FIELD_SET(&s_dash, &set_actions);
 
-#if MG_ARCH == MG_ARCH_UNIX
+#if MG_ARCH == MG_ARCH_UNIX || MG_ARCH == MG_ARCH_WIN32 || MG_ENABLE_LFS
   // Create demo files in the upload directory
   mkdir("/tmp", 0755);
   mkdir("/tmp/dashboard", 0755);
