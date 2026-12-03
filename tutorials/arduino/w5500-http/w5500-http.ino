@@ -5,7 +5,7 @@
 #define SS_PIN 17            // Slave select pin for the W5500 module
 
 // SPI bus used by the W5500 driver, see MG_TCPIP_DRIVER_W5500_INIT
-struct mg_tcpip_spi mg_spi = {
+struct mg_spi mg_spi = {
     NULL,  // SPI metadata
     [](void *) { digitalWrite(SS_PIN, LOW); SPI.beginTransaction(SPISettings()); },
     [](void *) { digitalWrite(SS_PIN, HIGH); SPI.endTransaction(); },

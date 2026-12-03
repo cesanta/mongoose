@@ -165,7 +165,7 @@ void hwspecific_spi_end(void *arg) {
   (void) arg;
 }
 
-static const struct mg_tcpip_spi spi = {NULL, hwspecific_spi_begin,
+static const struct mg_spi spi = {NULL, hwspecific_spi_begin,
                                         hwspecific_spi_end, hwspecific_spi_txn};
 
 #ifndef CYW43_RESOURCE_ATTRIBUTE
@@ -274,7 +274,7 @@ static void mif_fn(struct mg_tcpip_if *ifp, int ev, void *ev_data) {
 
 static struct mg_tcpip_driver_cyw_data d = {
     {WIFI_SSID, WIFI_PASS, "mongoose", "mongoose", 0, 0, 0, 0, 10, true},
-    (struct mg_tcpip_spi *) &spi,
+    (struct mg_spi *) &spi,
     (struct mg_tcpip_driver_cyw_firmware *) &fw,
     false,
 };

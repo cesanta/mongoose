@@ -6,7 +6,7 @@
 extern struct mg_tcpip_driver mg_tcpip_driver_w5500;
 
 // Initialises W5500 on mgr. The application defines
-// struct mg_tcpip_spi mg_spi. Example: tutorials/rp/w5500-evb-pico
+// struct mg_spi mg_spi. Example: tutorials/rp/w5500-evb-pico
 #define MG_TCPIP_DRIVER_W5500_INIT(mgr)                          \
   do {                                                           \
     static struct mg_tcpip_if mif_;                              \

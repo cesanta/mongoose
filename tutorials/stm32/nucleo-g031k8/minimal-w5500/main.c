@@ -22,7 +22,7 @@ static struct spi spi_pins = {
 };
 
 // SPI bus used by the W5500 driver, see MG_TCPIP_DRIVER_W5500_INIT
-struct mg_tcpip_spi mg_spi = {
+struct mg_spi mg_spi = {
     .begin = (void (*)(void *)) spi_begin,
     .end = (void (*)(void *)) spi_end,
     .txn = (void (*)(void *, uint8_t *, uint8_t *, size_t)) spi_txn,
