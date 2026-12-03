@@ -14,14 +14,17 @@
 
 static bool mg_stm32h7_write(void *, const void *, size_t);
 static bool mg_stm32h7_swap(void);
+static bool mg_stm32h7_init(struct mg_flash *);
 
 static struct mg_flash s_mg_flash_stm32h7 = {
     (void *) 0x08000000,  // Start
-    0,                    // Size, FLASH_SIZE_REG
+    0,                    // Size, FLASH_SIZE_REG, set by init
     128 * 1024,           // Sector size, 128k
     32,                   // Align, 256 bit
+    mg_flash_read_xip,
     mg_stm32h7_write,
     mg_stm32h7_swap,
+    mg_stm32h7_init,
 };
 
 #define FLASH_BASE1 0x52002000  // Base address for bank1
@@ -207,8 +210,14 @@ MG_IRAM static void single_bank_swap(char *p1, char *p2, size_t s, size_t ss) {
   *(volatile uint32_t *) 0xe000ed0cU = 0x5fa0004U;  // NVIC_SystemReset()
 }
 
+// Fills the flash size, read from the chip
+static bool mg_stm32h7_init(struct mg_flash *flash) {
+  flash->size = flash_size();
+  return true;
+}
+
 bool mg_ota_begin(size_t new_firmware_size) {
-  s_mg_flash_stm32h7.size = flash_size();
+  mg_stm32h7_init(&s_mg_flash_stm32h7);
 #ifdef __ZEPHYR__
   *((uint32_t *) 0xE000ED94) = 0;
   MG_DEBUG(("Jailbreak %s", *((uint32_t *) 0xE000ED94) == 0 ? "ok" : "failed"));

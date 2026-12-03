@@ -12,8 +12,10 @@ static struct mg_flash s_mg_flash_frdm = {(void *) 0x08000000,  // Start,
                                           0x200000,             // Size
                                           0x1000,               // Sector size
                                           0x100,                // Align
+                                          mg_flash_read_xip,
                                           mg_frdm_write,
-                                          mg_frdm_swap};
+                                          mg_frdm_swap,
+                                          NULL};  // No init
 
 struct mg_flexspi_lut_seq {
   uint8_t seqNum;

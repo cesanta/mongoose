@@ -3334,7 +3334,7 @@ static void test_http_stream_errors(void) {
     ASSERT(state.ends == 1);
     if (c.is_client) {
       ASSERT(c.send.len == 0);
-      ASSERT(c.is_closing == (cases[i].code != 200));
+      ASSERT(c.is_closing == (unsigned) (cases[i].code != 200));
     } else {
       ASSERT(mg_http_parse((char *) c.send.buf, c.send.len, &hm) > 0);
       ASSERT(mg_http_status(&hm) == cases[i].code);

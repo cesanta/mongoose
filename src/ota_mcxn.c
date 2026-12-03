@@ -13,14 +13,17 @@
 
 static bool mg_mcxn_write(void *, const void *, size_t);
 static bool mg_mcxn_swap(void);
+static bool mg_mcxn_init(struct mg_flash *);
 
 static struct mg_flash s_mg_flash_mcxn = {
     (void *) 0,  // Start, filled at init
     0,           // Size, filled at init
     0,           // Sector size, filled at init
     0,           // Align, filled at init
+    mg_flash_read_xip,
     mg_mcxn_write,
     mg_mcxn_swap,
+    mg_mcxn_init,
 };
 
 struct mg_flash_config {
@@ -162,22 +165,27 @@ MG_IRAM static void single_bank_swap(char *p1, char *p2, size_t s, size_t ss) {
   *(volatile unsigned long *) 0xe000ed0c = 0x5fa0004;
 }
 
-bool mg_ota_begin(size_t new_firmware_size) {
+// Fills flash start, size, sector size and alignment from the ROM driver
+static bool mg_mcxn_init(struct mg_flash *flash) {
   uint32_t status;
   struct mg_flash_config config;
   if ((status = mg_flash_driver->init(&config)) != 0) {
     MG_ERROR(("Flash driver init error: %lu", status));
     return false;
   }
-  s_mg_flash_mcxn.start = (void *) config.addr;
-  s_mg_flash_mcxn.size = config.size;
-  s_mg_flash_mcxn.secsz = config.sector_size;
-  s_mg_flash_mcxn.align = config.page_size;
+  flash->start = (void *) config.addr;
+  flash->size = config.size;
+  flash->secsz = config.sector_size;
+  flash->align = config.page_size;
   mg_flash_driver->deinit(&config);
   MG_DEBUG(
       ("%lu-byte flash @%p, using %lu-byte sectors with %lu-byte-aligned pages",
-       s_mg_flash_mcxn.size, s_mg_flash_mcxn.start, s_mg_flash_mcxn.secsz,
-       s_mg_flash_mcxn.align));
+       flash->size, flash->start, flash->secsz, flash->align));
+  return true;
+}
+
+bool mg_ota_begin(size_t new_firmware_size) {
+  if (!mg_mcxn_init(&s_mg_flash_mcxn)) return false;
   return mg_ota_flash_begin(new_firmware_size, &s_mg_flash_mcxn);
 }
 
