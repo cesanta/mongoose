@@ -1152,7 +1152,7 @@ static void http_cb(struct mg_connection *c, int ev, void *ev_data) {
     while (c->pfn_data == NULL && ofs < c->recv.len) {
       const char *buf = (char *) c->recv.buf + ofs;
       int n = mg_http_parse(buf, c->recv.len - ofs, &hm);
-      struct mg_str *te;  // Transfer - encoding header
+      struct mg_str *hcl, *te;  // Content-Length and Transfer-encoding headers
       bool is_chunked = false, is_http_1_0 = false;
       size_t old_len = c->recv.len;
       if (n < 0) {
@@ -1172,8 +1172,11 @@ static void http_cb(struct mg_connection *c, int ev, void *ev_data) {
         c->pfn = NULL;
         return;
       }
-      if (ev == MG_EV_CLOSE) {  // If client did not set Content-Length
-        hm.message.len = c->recv.len - ofs;  // and closes now, deliver MSG
+      hcl = mg_http_get_header(&hm, "Content-Length");
+      if (ev == MG_EV_CLOSE && (hcl == NULL || c->is_client)) {
+        // - a server responded to HEAD with optional Content-Length (no body)
+        // - a client sent no Content-Length and closed --> deliver MSG
+        hm.message.len = c->recv.len - ofs;
         hm.body.len = hm.message.len - (size_t) (hm.body.buf - hm.message.buf);
       }
       is_http_1_0 =
@@ -1187,7 +1190,7 @@ static void http_cb(struct mg_connection *c, int ev, void *ev_data) {
           mg_error(c, "Invalid Transfer-Encoding");  // See #2460
           return;
         }
-      } else if (mg_http_get_header(&hm, "Content-length") == NULL) {
+      } else if (hcl == NULL) {
         // #2593: HTTP packets must contain either Transfer-Encoding or
         // Content-length
         bool is_response = mg_ncasecmp(hm.method.buf, "HTTP/", 5) == 0;

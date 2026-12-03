@@ -440,9 +440,8 @@ int mg_mqtt_parse(const uint8_t *buf, size_t len, uint8_t version,
       m->ack = p[1];
       p += 2;
       if (version == 5) {
-        if (p >= end) return MQTT_MALFORMED;
         len_len = (uint32_t) decode_varint(p, (size_t) (end - p), &tmp);
-        if (!len_len) return MQTT_MALFORMED;
+        if (len_len == 0) return MQTT_MALFORMED;
         m->props_size = (size_t) tmp;
         m->props_start = (size_t) (p + len_len - buf);
         p += len_len + m->props_size;
@@ -473,9 +472,9 @@ int mg_mqtt_parse(const uint8_t *buf, size_t len, uint8_t version,
         p += 2;
       }
       if (p > end) return MQTT_MALFORMED;
-      if (version == 5 && p + 2 < end) {
+      if (version == 5) {
         len_len = (uint32_t) decode_varint(p, (size_t) (end - p), &tmp);
-        if (!len_len) return MQTT_MALFORMED;
+        if (len_len == 0) return MQTT_MALFORMED;
         m->props_size = (size_t) tmp;
         m->props_start = (size_t) (p + len_len - buf);
         p += len_len + m->props_size;

@@ -817,6 +817,12 @@ static void test_mqtt_parse(void) {
   struct mg_mqtt_prop prop;
   // MQTT5 PUBLISH with Subscription Identifier = 5
   const uint8_t sub_id_pkt[] = {0x30, 0x06, 0x00, 0x01, 'x', 0x02, 0x0B, 0x05};
+  // MQTT5 PUBLISH with no properties and no payload
+  const uint8_t pub_empty[] = {0x30, 0x04, 0x00, 0x01, 'x', 0x00};
+  // MQTT5 PUBLISH with no properties and a one-byte payload
+  const uint8_t pub_byte[] = {0x30, 0x05, 0x00, 0x01, 'x', 0x00, 'y'};
+  // MQTT5 PUBLISH without its mandatory Property Length
+  const uint8_t pub_no_props[] = {0x30, 0x03, 0x00, 0x01, 'x'};
   // MQTT5 CONNACK with Server Keep Alive = 60
   const uint8_t connack_pkt[] = {0x20, 0x06, 0x00, 0x00, 0x03, 0x13, 0x00, 0x3C};
 
@@ -824,6 +830,13 @@ static void test_mqtt_parse(void) {
   memset(&prop, 0, sizeof(struct mg_mqtt_prop));
   ASSERT(mg_mqtt_parse(sub_id_pkt, sizeof(sub_id_pkt), 5, &mm) == MQTT_OK);
   mg_mqtt_next_prop(&mm, &prop, 0);
+
+  ASSERT(mg_mqtt_parse(pub_empty, sizeof(pub_empty), 5, &mm) == MQTT_OK);
+  ASSERT(mm.props_size == 0 && mm.data.len == 0);
+  ASSERT(mg_mqtt_parse(pub_byte, sizeof(pub_byte), 5, &mm) == MQTT_OK);
+  ASSERT(mm.props_size == 0 && mm.data.len == 1 && mm.data.buf[0] == 'y');
+  ASSERT(mg_mqtt_parse(pub_no_props, sizeof(pub_no_props), 5, &mm) ==
+         MQTT_MALFORMED);
 
   ASSERT(mg_mqtt_parse(connack_pkt, sizeof(connack_pkt), 5, &mm) == MQTT_OK);
   ASSERT(mm.ack == 0);
@@ -1277,6 +1290,9 @@ static void test_http_server(void) {
                "POST /body HTTP/1.1\r\n"
                "Content-Length: 4\r\n\r\nkuku") == 200);
   ASSERT(cmpbody(buf, "kuku") == 0);
+  ASSERT(fetch(&mgr, buf, url, "%s",
+               "POST /body HTTP/1.1\r\n"
+               "Content-Length: 4\r\n\r\nku") == 0);
 
   ASSERT(fetch(&mgr, buf, url, "GET /ssi HTTP/1.1\r\n\r\n") == 301);
   ASSERT(fetch(&mgr, buf, url, "GET /ssi/ HTTP/1.1\r\n\r\n") == 200);
