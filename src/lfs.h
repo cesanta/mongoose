@@ -17,4 +17,6 @@ struct dirent {
 };
 
 typedef struct mg_lfs_fd DIR;
+
+bool mg_lfs_init(size_t size);
 #endif

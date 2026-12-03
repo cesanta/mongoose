@@ -22,7 +22,10 @@ static struct mg_flash s_mg_flash_picosdk = {
 #endif
     FLASH_SECTOR_SIZE,  // Sector size, from hardware_flash
     FLASH_PAGE_SIZE,    // Align, from hardware_flash
-    mg_picosdk_write,      mg_picosdk_swap,
+    mg_flash_read_xip,
+    mg_picosdk_write,
+    mg_picosdk_swap,
+    NULL,  // No init
 };
 
 #define MG_MODULO2(x, m) ((x) & ((m) -1))

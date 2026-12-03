@@ -85,8 +85,10 @@ static struct mg_flash s_mg_flash_imxrt = {
     4 * 1024 * 1024,                // Size, 4mb
     MG_IMXRT_SECTOR_SIZE,           // Sector size
     MG_IMXRT_PAGE_SIZE,             // Align
+    mg_flash_read_xip,
     mg_imxrt_write,
     mg_imxrt_swap,
+    NULL,  // No init
 };
 
 struct mg_flexspi_lut_seq {

@@ -23,6 +23,10 @@
 #define MG_LFS_FD_BASE 12000  // Starting file descriptor number
 #endif
 
+#ifndef MG_LFS_FLASH
+#define MG_LFS_FLASH mg_flash  // Flash used by the FS, struct mg_flash *
+#endif
+
 #if LFS_USE_RAM && !defined(MG_LFS_BLOCK_SIZE)
 #define MG_LFS_BLOCK_SIZE 8192
 #endif
@@ -62,25 +66,27 @@ static struct lfs_config s_cfg = {
     .lookahead_size = MG_LFS_BUF_SIZE / 8,
 };
 
-static bool flash_write_buf(void *addr, const void *buf, size_t len) {
-#if LFS_USE_RAM
-  memmove(addr, buf, len);
-  return true;
-#else
-  return mg_flash != NULL && mg_flash->write_fn(addr, buf, len);
-#endif
-}
-
 static int lfs_driver_read(const struct lfs_config *cfg, lfs_block_t block,
                            lfs_off_t off, void *buf, lfs_size_t len) {
-  memmove(buf, &s_fs[block * cfg->block_size + off], len);
+  uint8_t *src = &s_fs[block * cfg->block_size + off];
+#if LFS_USE_RAM
+  memmove(buf, src, len);
+#else
+  struct mg_flash *f = MG_LFS_FLASH;  // Variable: &x != NULL is a warning
+  if (f == NULL || !f->read_fn(src, buf, len)) return LFS_ERR_IO;
+#endif
   return 0;
 }
 
 static int lfs_driver_prog(const struct lfs_config *cfg, lfs_block_t block,
                            lfs_off_t off, const void *buf, lfs_size_t len) {
   uint8_t *dst = &s_fs[block * cfg->block_size + off];
-  if (!flash_write_buf(dst, buf, len)) return LFS_ERR_IO;
+#if LFS_USE_RAM
+  memmove(dst, buf, len);
+#else
+  struct mg_flash *f = MG_LFS_FLASH;
+  if (f == NULL || !f->write_fn(dst, buf, len)) return LFS_ERR_IO;
+#endif
   return 0;
 }
 
@@ -106,24 +112,24 @@ bool mg_lfs_init(size_t size) {
     if (s_ram_fs == NULL) s_ram_fs = (uint8_t *) mg_calloc(1, size);
     s_fs = s_ram_fs;
 #else
-    {
-      // Some flash attributes may be initialised on ota_begin
-      int lev = mg_log_level;
-      mg_log_level = MG_LL_NONE;
-      mg_ota_begin(1);
-      mg_ota_end();
-      mg_log_set(lev);
-    }
-    if (mg_flash == NULL || mg_flash->secsz == 0 || mg_flash->size < size) {
-      MG_ERROR(("mg_flash %p secsz %zu flash_size %zu < size %zu", mg_flash, mg_flash->secsz, mg_flash->size, size));
-    } else if (mg_flash->write_fn == NULL) {
-      MG_ERROR(("flash write_fn == NULL"));
+    struct mg_flash *f = MG_LFS_FLASH;
+    if (f == NULL) {
+      MG_ERROR(("no flash"));
+    } else if (f->init_fn != NULL && !f->init_fn(f)) {
+      MG_ERROR(("flash init failed"));
+    } else if (f->secsz == 0 || f->size < size) {
+      MG_ERROR(("secsz %zu flash_size %zu < size %zu", f->secsz, f->size,
+                size));
+    } else if (f->read_fn == NULL || f->write_fn == NULL) {
+      MG_ERROR(("flash read_fn or write_fn == NULL"));
     } else {
-      s_cfg.block_size = mg_flash->secsz;
-      s_fs = (uint8_t *) mg_flash->start + mg_flash->size - size;
+      s_cfg.block_size = f->secsz;
+      s_fs = (uint8_t *) f->start + f->size - size;
     }
 #endif
-    if (s_fs == NULL || s_cfg.block_size == 0 || size % s_cfg.block_size != 0) {
+    // s_fs can be NULL for a flash that starts at 0, e.g. an SPI flash
+    if ((LFS_USE_RAM && s_fs == NULL) || s_cfg.block_size == 0 ||
+        size % s_cfg.block_size != 0) {
       MG_ERROR(("s_fs %p blk_size %zu size %zu", s_fs, s_cfg.block_size));
     } else {
       s_cfg.block_count = (lfs_size_t) (size / s_cfg.block_size);

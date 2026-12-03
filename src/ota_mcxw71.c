@@ -37,8 +37,10 @@ static bool s_mcxw71_failed;
 
 static bool mg_mcxw71_write(void *, const void *, size_t);
 static bool mg_mcxw71_swap(void);
+static bool mg_mcxw71_init(struct mg_flash *);
 static struct mg_flash s_mg_flash_mcxw71 = {
-    (void *) 0, 0x100000, 8192, 16, mg_mcxw71_write, mg_mcxw71_swap};
+    (void *) 0,        0x100000,        8192,           16,
+    mg_flash_read_xip, mg_mcxw71_write, mg_mcxw71_swap, mg_mcxw71_init};
 struct mg_flash *mg_flash = &s_mg_flash_mcxw71;
 
 // Everything called while flash is busy, or after the application has been
@@ -110,17 +112,22 @@ MG_IRAM static void mg_mcxw71_apply(size_t size) {
   for (;;) __NOP();
 }
 
-bool mg_ota_begin(size_t new_firmware_size) {
-  uint32_t status;
-  if (s_mcxw71_size != 0 || new_firmware_size == 0) return false;
-  status = MG_MCXW71_FLASH_API->init(&s_mcxw71_config);
+// Initialises the ROM flash API and fills the flash size
+static bool mg_mcxw71_init(struct mg_flash *flash) {
+  uint32_t status = MG_MCXW71_FLASH_API->init(&s_mcxw71_config);
   if (status != 0 || s_mcxw71_config.mem[0].base != 0 ||
       s_mcxw71_config.mem[0].size < 16384 ||
       (s_mcxw71_config.mem[0].size % 16384) != 0) {
     MG_ERROR(("Flash init failed: %lu", (unsigned long) status));
     return false;
   }
-  s_mg_flash_mcxw71.size = s_mcxw71_config.mem[0].size;
+  flash->size = s_mcxw71_config.mem[0].size;
+  return true;
+}
+
+bool mg_ota_begin(size_t new_firmware_size) {
+  if (s_mcxw71_size != 0 || new_firmware_size == 0) return false;
+  if (!mg_mcxw71_init(&s_mg_flash_mcxw71)) return false;
   if (!mg_ota_flash_begin(new_firmware_size, &s_mg_flash_mcxw71)) return false;
   s_mcxw71_size = new_firmware_size;
   s_mcxw71_received = s_mcxw71_pending = 0;
