@@ -6134,7 +6134,8 @@ size_t mg_jwt_verify_es256(struct mg_str jwt, const struct mg_jwt_opts *opts,
 void mg_l2_init(struct mg_tcpip_if *ifp);
 bool mg_l2_poll(struct mg_tcpip_if *ifp, bool expired_1000ms);
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame);
+                      uint8_t *src, uint8_t *dst, uint8_t *frame,
+                      uint8_t dscp);
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur);
 bool mg_l2_rx(struct mg_tcpip_if *ifp, enum mg_l2proto *proto,
               struct mg_str *pay, struct mg_str *raw);
@@ -6153,7 +6154,7 @@ size_t mg_l2_driver_output(struct mg_tcpip_if *ifp, size_t len);
 // clang-format off
 extern void mg_l2_eth_init(struct mg_tcpip_if *);
 extern bool mg_l2_eth_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_eth_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_eth_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 extern struct mg_l2addr *mg_l2_eth_getaddr(struct mg_tcpip_if *, uint8_t *);
@@ -6166,7 +6167,7 @@ extern uint8_t mg_l2_eth_ip6put(struct mg_l2addr *, uint8_t *);
 
 extern void mg_l2_ppp_init(struct mg_tcpip_if *);
 extern bool mg_l2_ppp_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_ppp_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_ppp_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 extern struct mg_l2addr *mg_l2_ppp_getaddr(struct mg_tcpip_if *, uint8_t *);
@@ -6178,13 +6179,13 @@ extern uint8_t mg_l2_ppp_ip6put(struct mg_l2addr *, uint8_t *);
 #endif
 extern void mg_l2_pppoe_init(struct mg_tcpip_if *);
 extern bool mg_l2_pppoe_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_pppoe_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_pppoe_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 
 typedef void (*l2_init_fn)(struct mg_tcpip_if *);
 typedef bool (*l2_poll_fn)(struct mg_tcpip_if *, bool);
-typedef uint8_t *((*l2_header_fn)(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *));
+typedef uint8_t *((*l2_header_fn)(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t));
 typedef size_t (*l2_trailer_fn)(struct mg_tcpip_if *, size_t, uint8_t *);
 typedef bool (*l2_rx_fn)(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 typedef struct mg_l2addr (*(*l2_getaddr_fn)(struct mg_tcpip_if *, uint8_t *));
@@ -6227,9 +6228,10 @@ bool mg_l2_poll(struct mg_tcpip_if *ifp, bool expired_1000ms) {
 }
 
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame) {
+                      uint8_t *src, uint8_t *dst, uint8_t *frame,
+                      uint8_t dscp) {
   return l2_header[ifp->l2type](ifp, proto, (struct mg_l2addr *) src,
-                                (struct mg_l2addr *) dst, frame);
+                                (struct mg_l2addr *) dst, frame, dscp);
 }
 
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *frame) {
@@ -6343,7 +6345,7 @@ bool mg_l2_eth_poll(struct mg_tcpip_if *ifp, bool expired_1000ms) {
 
 uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                           struct mg_l2addr *src, struct mg_l2addr *dst,
-                          uint8_t *frame) {
+                          uint8_t *frame, uint8_t dscp) {
   struct eth_data *d = &ifp->l2data.eth;
   struct eth *eth = (struct eth *) frame;
   uint8_t *hlp;
@@ -6355,7 +6357,8 @@ uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
   } else {  // Add 802.1Q tag
     struct qtag *qtag = (struct qtag *) &eth->type;
     qtag->tpid = mg_htons(0x8100);
-    qtag->tci = mg_htons(d->vlan_id);  // PCP = default (best-effort)
+    qtag->tci = mg_htons((uint16_t) ((d->vlan_id & 0x1fff) |  // VID + DEI
+                                     (dscp >> 3) << 13));     // RFC-9435 5.1.1
     hlp += sizeof(*qtag);
     MG_STORE_BE16(qtag + 1, eth_types[(unsigned int) proto]);
   }
@@ -6634,22 +6637,24 @@ static uint8_t *l2_ppp_header(enum mg_l2proto proto, uint8_t *p) {
 
 uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                           struct mg_l2addr *src, struct mg_l2addr *dst,
-                          uint8_t *frame) {
+                          uint8_t *frame, uint8_t dscp) {
   (void) ifp;
   (void) src;
   (void) dst;
+  (void) dscp;
   return l2_ppp_header(proto, hdlc_header(frame));
 }
 
 extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                                  struct mg_l2addr *src, struct mg_l2addr *dst,
-                                 uint8_t *frame);
+                                 uint8_t *frame, uint8_t dscp);
 
 static uint8_t *pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                              uint8_t code, uint16_t id, struct mg_l2addr *src,
-                             struct mg_l2addr *dst, uint8_t *frame) {
+                             struct mg_l2addr *dst, uint8_t *frame,
+                             uint8_t dscp) {
   struct pppoe *pppoe =
-      (struct pppoe *) mg_l2_eth_header(ifp, proto, src, dst, frame);
+      (struct pppoe *) mg_l2_eth_header(ifp, proto, src, dst, frame, dscp);
   pppoe->vertype = 0x11;
   pppoe->code = code;
   pppoe->id = id;
@@ -6658,10 +6663,10 @@ static uint8_t *pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
 
 uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                             struct mg_l2addr *src, struct mg_l2addr *dst,
-                            uint8_t *frame) {
+                            uint8_t *frame, uint8_t dscp) {
   (void) dst;
   return l2_ppp_header(proto, pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_SESS, 0,
-                                           s_id, src, dst, frame));
+                                           s_id, src, dst, frame, dscp));
 }
 
 size_t mg_l2_ppp_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur) {
@@ -6697,7 +6702,8 @@ static uint8_t *ppp_tx_frame_header(struct mg_tcpip_if *ifp, uint16_t proto) {
     return ppp_header(proto, hdlc_header(l2p));
   return ppp_header(proto, pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_SESS, 0,
                                         s_id, (struct mg_l2addr *) ifp->mac,
-                                        (struct mg_l2addr *) ifp->gwmac, l2p));
+                                        (struct mg_l2addr *) ifp->gwmac, l2p,
+                                        0));
 }
 static size_t ppp_tx_frame_trailer(struct mg_tcpip_if *ifp, size_t len,
                                    uint8_t *cur) {
@@ -7012,7 +7018,7 @@ static size_t pppoe_tx_frame(struct mg_tcpip_if *ifp, uint8_t code, uint16_t id,
                              struct mg_l2addr *dst) {
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   uint8_t *p = pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_DISC, code, id,
-                            (struct mg_l2addr *) ifp->mac, dst, l2p);
+                            (struct mg_l2addr *) ifp->mac, dst, l2p, 0);
   memmove(p, data, datasz);
   return mg_l2_driver_output(ifp, pppoe_trailer(ifp, datasz, p + datasz));
 }
@@ -9374,7 +9380,7 @@ struct pkt {
 // L2 API
 void mg_l2_init(struct mg_tcpip_if *ifp);
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame);
+                      uint8_t *src, uint8_t *dst, uint8_t *frame, uint8_t dscp);
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur);
 bool mg_l2_rx(struct mg_tcpip_if *ifp, enum mg_l2proto *proto,
               struct mg_str *pay, struct mg_str *raw);
@@ -9554,7 +9560,7 @@ void mg_tcpip_arp_request(struct mg_tcpip_if *ifp, uint32_t ip, uint8_t *mac) {
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct arp *arp = (struct arp *) mg_l2_header(
       ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac,
-      mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_BCAST, NULL), l2p);
+      mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_BCAST, NULL), l2p, 0);
   memset(arp, 0, sizeof(*arp));
   arp->fmt = mg_htons(1), arp->pro = mg_htons(0x800), arp->hlen = 6,
   arp->plen = 4;
@@ -9601,7 +9607,7 @@ static struct ip *tx_ip(struct mg_tcpip_if *ifp, uint8_t *l2_dst, uint8_t proto,
   // ifp->tx.buf is 8-bit aligned, keep other headers as pointers, see pkt
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct ip *ip = (struct ip *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_IPV4,
-                                             ifp->mac, l2_dst, l2p);
+                                             ifp->mac, l2_dst, l2p, dscp);
   memset(ip, 0, sizeof(*ip));
   ip->ver = 0x45;  // Version 4, header length 5 words
   ip->tos = (uint8_t) (dscp << 2);
@@ -9777,8 +9783,9 @@ static void rx_arp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     // ARP request. Make a response, then send
     // MG_VERBOSE(("ARP req from %M", mg_print_ip4, &pkt->arp->spa));
     uint8_t *l2p = (uint8_t *) ifp->tx.buf;
-    struct arp *arp = (struct arp *) mg_l2_header(
-        ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac, mg_l2_getaddr(ifp, pkt->l2), l2p);
+    struct arp *arp =
+        (struct arp *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac,
+                                    mg_l2_getaddr(ifp, pkt->l2), l2p, 0);
     *arp = *pkt->arp;
     arp->op = mg_htons(2);
     memcpy(arp->tha, pkt->arp->sha, sizeof(pkt->arp->tha));
@@ -9976,7 +9983,7 @@ static struct ip6 *tx_ip6(struct mg_tcpip_if *ifp, uint8_t *l2_dst,
   // ifp->tx.buf is 8-bit aligned, keep other headers as pointers, see pkt
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct ip6 *ip6 = (struct ip6 *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_IPV6,
-                                                ifp->mac, l2_dst, l2p);
+                                                ifp->mac, l2_dst, l2p, dscp);
   memset(ip6, 0, sizeof(*ip6));
   ip6->ver = (uint8_t) (0x60 | (dscp >> 2));  // Version 6, traffic class
   ip6->label[0] = (uint8_t) (dscp << 6);
@@ -18510,7 +18517,6 @@ static void mg_tls_derive_secret(const char *label, uint8_t *key, size_t keysz,
   size_t labelsz = strlen(label);
   uint8_t secret[32];
   uint8_t packed[256] = {0, (uint8_t) hashsz, (uint8_t) labelsz};
-  // TODO: assert lengths of label, key, data and hash
   if (labelsz > 0) memmove(packed + 3, label, labelsz);
   packed[3 + labelsz] = (uint8_t) datasz;
   if (datasz > 0) memmove(packed + labelsz + 4, data, datasz);
@@ -31084,7 +31090,7 @@ static size_t mg_cyw_tx(unsigned int ifc, void *data, size_t len) {
   uint16_t txlen = (uint16_t) (len + sizeof(*hdr));
   memset(txdata, 0, sizeof(*hdr));
   memcpy((uint8_t *) txdata + sizeof(*hdr), data, len);
-  // TODO(): hdr->bdc.priority = map IP to TOS if supporting QoS/ToS
+  // TODO(): hdr->bdc.priority = dscp >> 3;  // RFC-9435 5.1.1
   hdr->bdc.flags = 2 << 4;          // BDC version 2
   hdr->bdc.flags2 = (uint8_t) ifc;  // 0 -> STA, 1 -> AP
   // hdr->bdc.data_offset = 0; // actually zeroed above
