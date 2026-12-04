@@ -8,7 +8,8 @@
 void mg_l2_init(struct mg_tcpip_if *ifp);
 bool mg_l2_poll(struct mg_tcpip_if *ifp, bool expired_1000ms);
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame);
+                      uint8_t *src, uint8_t *dst, uint8_t *frame,
+                      uint8_t dscp);
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur);
 bool mg_l2_rx(struct mg_tcpip_if *ifp, enum mg_l2proto *proto,
               struct mg_str *pay, struct mg_str *raw);
@@ -27,7 +28,7 @@ size_t mg_l2_driver_output(struct mg_tcpip_if *ifp, size_t len);
 // clang-format off
 extern void mg_l2_eth_init(struct mg_tcpip_if *);
 extern bool mg_l2_eth_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_eth_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_eth_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 extern struct mg_l2addr *mg_l2_eth_getaddr(struct mg_tcpip_if *, uint8_t *);
@@ -40,7 +41,7 @@ extern uint8_t mg_l2_eth_ip6put(struct mg_l2addr *, uint8_t *);
 
 extern void mg_l2_ppp_init(struct mg_tcpip_if *);
 extern bool mg_l2_ppp_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_ppp_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_ppp_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 extern struct mg_l2addr *mg_l2_ppp_getaddr(struct mg_tcpip_if *, uint8_t *);
@@ -52,13 +53,13 @@ extern uint8_t mg_l2_ppp_ip6put(struct mg_l2addr *, uint8_t *);
 #endif
 extern void mg_l2_pppoe_init(struct mg_tcpip_if *);
 extern bool mg_l2_pppoe_poll(struct mg_tcpip_if *, bool);
-extern uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *);
+extern uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t);
 extern size_t mg_l2_pppoe_trailer(struct mg_tcpip_if *, size_t, uint8_t *);
 extern bool mg_l2_pppoe_rx(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 
 typedef void (*l2_init_fn)(struct mg_tcpip_if *);
 typedef bool (*l2_poll_fn)(struct mg_tcpip_if *, bool);
-typedef uint8_t *((*l2_header_fn)(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *));
+typedef uint8_t *((*l2_header_fn)(struct mg_tcpip_if *, enum mg_l2proto, struct mg_l2addr *, struct mg_l2addr *, uint8_t *, uint8_t));
 typedef size_t (*l2_trailer_fn)(struct mg_tcpip_if *, size_t, uint8_t *);
 typedef bool (*l2_rx_fn)(struct mg_tcpip_if *, enum mg_l2proto *, struct mg_str *, struct mg_str *);
 typedef struct mg_l2addr (*(*l2_getaddr_fn)(struct mg_tcpip_if *, uint8_t *));
@@ -101,9 +102,10 @@ bool mg_l2_poll(struct mg_tcpip_if *ifp, bool expired_1000ms) {
 }
 
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame) {
+                      uint8_t *src, uint8_t *dst, uint8_t *frame,
+                      uint8_t dscp) {
   return l2_header[ifp->l2type](ifp, proto, (struct mg_l2addr *) src,
-                                (struct mg_l2addr *) dst, frame);
+                                (struct mg_l2addr *) dst, frame, dscp);
 }
 
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *frame) {
