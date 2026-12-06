@@ -664,7 +664,12 @@ bool mg_radio_init(struct mg_tcpip_if *ifp,
   mg_queue_init(&node->tx, node->tx_buf, sizeof(node->tx_buf));
   mg_queue_init(&node->frames, node->frames_buf, sizeof(node->frames_buf));
   ifp->driver_data = node;
-  if (hw_init(ifp, node->radio_address)) return true;
+  if (hw_init(ifp, node->radio_address)) {
+    MG_INFO(("Radio %s, channel %d, network %#lx, address %#04x",
+             MG_RADIO == MG_RADIO_BLE ? "BLE" : "802.15.4", MG_RADIO_CHANNEL,
+             (unsigned long) MG_RADIO_NETWORK, node->radio_address));
+    return true;
+  }
   ifp->driver_data = NULL;
   mg_free(node);
   return false;
