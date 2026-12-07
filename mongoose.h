@@ -4253,6 +4253,7 @@ extern void mg_mqtt_poll(struct mg_mgr *);
 #define MG_OTA_RT1180 305           // IMXRT1180
 #define MG_OTA_MCXN 310             // MCXN947
 #define MG_OTA_MCXW71 311           // MCXW71
+#define MG_OTA_MCXE247 312          // MCXE247
 #define MG_OTA_RW612 320            // FRDM-RW612
 #define MG_OTA_FLASH 900            // OTA via internal flash
 #define MG_OTA_ESP32 910            // ESP32 OTA implementation

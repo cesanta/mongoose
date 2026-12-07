@@ -14,15 +14,18 @@ __StackTop     = ORIGIN(sram) + LENGTH(sram);
 SECTIONS
 { 
     .vectors  : { FILL(256) KEEP(*(.isr_vector)) } > flash
-    . = 0x400 ;
-    .FlashConfig : { KEEP(*(.FlashConfig)) } > flash
+    .FlashConfig 0x400 : { KEEP(*(.FlashConfig)) } > flash
     .text     : { *(.text.* *.text.*) } > flash
     .rodata   : { *(.rodata*) }      > flash
 
     .data     : {
+        . = ALIGN(4);
         __data_start__ = .;
         *(.first_data)
         *(.data SORT(.data.*))
+        /* The CMSIS startup copies these flash routines into executable RAM */
+        *(.iram .iram.*)
+        . = ALIGN(4);
         __data_end__ = .;
     } > sram AT > flash
     __etext = LOADADDR(.data);
