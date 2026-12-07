@@ -9102,7 +9102,8 @@ void mg_mgr_init(struct mg_mgr *mgr) {
   { WSADATA data; WSAStartup(MAKEWORD(2, 2), &data); }
   // clang-format on
 #elif MG_ENABLE_FREERTOS_TCP
-  mgr->ss = FreeRTOS_CreateSocketSet();
+  if ((mgr->ss = FreeRTOS_CreateSocketSet()) == NULL)  // MUST SUCCEED
+    MG_ERROR(("FreeRTOS SocketSet OOM"));  // size your FreeRTOS heap as needed
 #elif MG_ARCH == MG_ARCH_UNIX
   // Ignore SIGPIPE signal, so if client cancels the request, it
   // won't kill the whole process.
