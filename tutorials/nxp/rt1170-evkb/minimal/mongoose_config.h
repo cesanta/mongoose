@@ -9,6 +9,12 @@
 #define MG_IO_SIZE 256
 #define MG_ENABLE_CUSTOM_MILLIS 1
 #define MG_OTA MG_OTA_RT1170
+
+#define MG_ENABLE_LFS 1
+#define MG_LFS_SIZE (128 * 1024)  // Multiple of the 4 KiB flash sector size
+#define MG_LFS_BUF_SIZE 256      // Match the RT1170 flash write alignment
+// LittleFS shares the OTA staging area; files may be lost after an update
+
 // #define MG_ENABLE_TCPIP_PRINT_DEBUG_STATS 1
 #define MG_TCPIP_PHY_ADDR 3
 #define MG_DRIVER_MDC_CR 24
