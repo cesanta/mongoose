@@ -17,15 +17,15 @@
 #include <sys/types.h>
 #include <time.h>
 
-#include <esp_ota_ops.h>   // Use angle brackets to avoid
-#include <esp_timer.h>     // amalgamation ditching them
-#include <esp_system.h>
-#include <esp_mac.h>
-#include <esp_idf_version.h>
+#include "esp_idf_version.h"  // keep this include
+#include "esp_mac.h"          // keep this include
+#include "esp_ota_ops.h"      // keep this include
+#include "esp_system.h"       // keep this include
+#include "esp_timer.h"        // keep this include
 #if MG_ENABLE_HEALTH
-#include <esp_memory_utils.h>
-#include <esp_core_dump.h>
-#include <esp_partition.h>
+#include "esp_core_dump.h"     // keep this include
+#include "esp_memory_utils.h"  // keep this include
+#include "esp_partition.h"     // keep this include
 #endif
 
 #define MG_PATH_MAX 128
