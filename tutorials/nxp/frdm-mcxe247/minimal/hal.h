@@ -21,7 +21,6 @@
 #define PINNO(pin) (pin & 255)
 #define PINBANK(pin) (pin >> 8)
 
-void hal_init(void);
 size_t hal_ram_free(void);
 size_t hal_ram_used(void);
 bool hal_timer_expired(volatile uint64_t *t, uint64_t period, uint64_t now);
@@ -231,6 +230,9 @@ static inline void hal_clock_init(void) {
   while (((SCG->CSR & SCG_CSR_SCS_MASK) >> SCG_CSR_SCS_SHIFT) != 6) spin(1);
   // Set SCG CLKOUT selection.
   SCG->CLKOUTCNFG = SCG_CLKOUTCNFG_CLKOUTSEL(3);
+
+  CLOCK_SetXtal0Freq(CPU_XTAL_CLK_HZ);
+  SystemCoreClock = CLOCK_GetCoreSysClkFreq();
 }
 
 // TRNG is part of ELS, which requires flash partitioning to work

@@ -5,6 +5,11 @@
 #define MG_TLS MG_TLS_BUILTIN
 #define MG_OTA MG_OTA_MCXN
 
+#define MG_ENABLE_LFS 1
+#define MG_LFS_SIZE (128 * 1024)  // Multiple of the 8 KiB flash sector size
+#define MG_LFS_BUF_SIZE 128      // Match the ROM flash programming page size
+// LittleFS shares the OTA staging area; files may be lost after an update
+
 #define MG_ENABLE_TCPIP 1
 #define MG_ENABLE_DRIVER_MCXN 1
 #define MG_ENABLE_CUSTOM_MILLIS 1

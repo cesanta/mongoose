@@ -10,6 +10,10 @@
 #define MG_ENABLE_CUSTOM_MILLIS 1
 #define MG_ENABLE_CUSTOM_RANDOM 1
 
+#define MG_ENABLE_LFS 1
+#define MG_LFS_SIZE (128 * 1024)  // Multiple of the 4 KiB flash sector size
+#define MG_LFS_BUF_SIZE 128      // Multiple of the 8-byte flash phrase
+
  #define MG_DRIVER_MDC_CR 15   // RMII MDC clock divider, from 0 to 7
  #define MG_TCPIP_PHY_ADDR 0  // PHY address
 

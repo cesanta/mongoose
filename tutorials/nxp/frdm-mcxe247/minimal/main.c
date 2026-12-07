@@ -98,6 +98,14 @@ static void http_ev_handler(struct mg_connection *c, int ev, void *ev_data) {
     struct mg_http_message *hm = (struct mg_http_message *) ev_data;
     if (mg_match(hm->uri, mg_str("/api/tick"), NULL)) {
       mg_http_reply(c, 200, "", "{%m:%llu}\n", MG_ESC("tick"), hal_get_tick());
+    } else if (mg_match(hm->uri, mg_str("/files/#"), NULL)) {
+      struct mg_http_serve_opts opts = {
+          .root_dir = "/files/=/fs/",
+          .enable_delete = true,
+          .enable_upload = true,
+          .enable_dir_listing = true,
+      };
+      mg_http_serve_dir(c, hm, &opts);
     } else if (mg_match(hm->uri, mg_str("/api/crash"), NULL)) {
       __asm volatile("udf #0");  // Trigger HardFault
     } else {
@@ -112,7 +120,6 @@ static void http_ev_handler(struct mg_connection *c, int ev, void *ev_data) {
 }
 
 int main(void) {
-  hal_clock_init();
   hal_rng_init();
   hal_gpio_output(LED1);
   hal_gpio_write(LED1, true);
@@ -134,6 +141,18 @@ int main(void) {
   MG_INFO(("Initialised. CPU clock: %lu MHz", SystemCoreClock / 1000000));
   MG_INFO(("RAM used: %zu, free: %zu", hal_ram_used(), hal_ram_free()));
   MG_INFO(("Crash record: %M", mg_print_crash_record));
+
+  // Create directory for Web file manager. Will be mapped to /files/ URL
+  if (!mg_lfs_init(MG_LFS_SIZE)) {
+    MG_ERROR(("LittleFS initialisation failed"));
+  } else {
+    mkdir("/fs", 0755);
+    MG_INFO(("File manager operations:"));
+    MG_INFO(("Upload: curl IP/files/NAME --data-binary @FILE"));
+    MG_INFO(("Delete: curl IP/files/NAME -X DELETE"));
+    MG_INFO(("Show:   curl IP/files/NAME"));
+    MG_INFO(("List:   curl IP/files/"));
+  }
 
   for (;;) {
     mg_mgr_poll(&mgr, 0);

@@ -7,6 +7,11 @@
 #define MQTT_CLIENT_ID "w71"  // For tutorials/mqtt/mqtt-client
 #define MG_OTA MG_OTA_MCXW71
 
+#define MG_ENABLE_LFS 1
+#define MG_LFS_SIZE (128 * 1024)  // Multiple of the 8 KiB flash sector size
+#define MG_LFS_BUF_SIZE 128      // Use ROM page programming (16-byte phrases)
+// LittleFS shares the OTA staging area; files may be lost after an update
+
 #define MG_ENABLE_TCPIP 1
 #define MG_ENABLE_DRIVER_MCXW71 1
 #ifndef MG_RADIO
