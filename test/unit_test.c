@@ -1042,6 +1042,23 @@ static void wbad(struct mg_connection *c, int ev, void *ev_data) {
   (void) ev_data;
 }
 
+static void wpipeline(struct mg_connection *c, int ev, void *ev_data) {
+  if (ev == MG_EV_CONNECT) {
+    mg_printf(c, "%s", "GET /ws HTTP/1.1\r\n"
+                      "Host: x\r\n"
+                      "Connection: Upgrade\r\n"
+                      "Upgrade: websocket\r\n"
+                      "Sec-WebSocket-Key: x\r\n\r\n"
+                      "GET /bar HTTP/1.1\r\nHost: x\r\n\r\n");
+  } else if (ev == MG_EV_READ) {
+    struct mg_str received = mg_str_n((char *) c->recv.buf, c->recv.len);
+    ASSERT(mgstrstr(received, mg_str("404")) == NULL);
+    if (mgstrstr(received, mg_str("HTTP/1.1 101 ")) != NULL)
+      *(int *) c->fn_data = 1;  // Received the valid upgrade response
+  }
+  (void) ev_data;
+}
+
 static void ew2(struct mg_connection *c, int ev, void *ev_data) {
   size_t size = 65 * 1024 + 737;
   if (ev == MG_EV_WS_OPEN) {
@@ -1090,6 +1107,11 @@ static void test_ws(void) {
   done = 0;
   mg_ws_connect(&mgr, url, wbad, &done, NULL);
   for (i = 0; i < 30 && done == 0; i++) mg_mgr_poll(&mgr, 1);
+  ASSERT(done == 1);
+
+  done = 0;
+  ASSERT(mg_connect(&mgr, "tcp://LOCALHOST:12343", wpipeline, &done) != NULL);
+  for (i = 0; i < 30; i++) mg_mgr_poll(&mgr, 1);
   ASSERT(done == 1);
 
   mg_mgr_free(&mgr);

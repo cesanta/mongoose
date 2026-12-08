@@ -5394,7 +5394,7 @@ static void http_cb(struct mg_connection *c, int ev, void *ev_data) {
     size_t ofs = 0;  // Parsing offset
     // c->pfn_data is the "response generation in progress" marker. While it
     // is set, don't parse the next pipelined request, to keep responses in order
-    while (c->pfn_data == NULL && ofs < c->recv.len) {
+    while (!c->is_websocket && c->pfn_data == NULL && ofs < c->recv.len) {
       const char *buf = (char *) c->recv.buf + ofs;
       int n = mg_http_parse(buf, c->recv.len - ofs, &hm);
       struct mg_str *hcl, *te;  // Content-Length and Transfer-encoding headers
