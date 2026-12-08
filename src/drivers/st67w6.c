@@ -194,7 +194,7 @@ static void st67w6_poll(bool is_at) {
 // - Do not call any AT functions here, otherwise revise st67w6_at_wait()
 // - The module likes to send ERROR along with other events
 static void st67w6_handle_wifi_evnt(char *p, size_t len) {
-  struct mg_str data[2];
+  struct mg_str data[3];
   MG_VERBOSE(("event: %.*s", (int) len, p));
   if (len > 9 && strncmp(p, "CONNECTED", 9) == 0) {
     s_link = true;
@@ -352,7 +352,7 @@ static bool st67w6_spi_init(void);
 static bool st67w6_init(uint8_t *mac) {
   //  struct mg_tcpip_driver_st67w6_data *d = (struct
   //  mg_tcpip_driver_st67w6_data *) s_ifp->driver_data;
-  struct mg_str data[3];
+  struct mg_str data[4];
   size_t val;
   bool is_b = false;
   if (!st67w6_spi_init()) return false;
