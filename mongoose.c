@@ -16347,7 +16347,7 @@ static void read_conn(struct mg_connection *c) {
   if (c->is_tls) {
     size_t rtls = c->rtls.len, pending = mg_tls_pending(c);
     long m = MG_IO_WAIT;
-    if (c->rtls.len < 16 * 1024 + 40) {  // TLS record, header, MAC, padding
+    if (c->rtls.len < 18437) {  // allow largest TLS 1.2 RFC-5246 6.2.3 (> 1.3)
       if (!ioalloc(c, &c->rtls)) return;
       n = recv_raw(c, (char *) &c->rtls.buf[c->rtls.len],
                    c->rtls.size - c->rtls.len);
