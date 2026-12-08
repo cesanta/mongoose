@@ -5757,7 +5757,7 @@ int mg_json_get(struct mg_str json, const char *path, int *toklen) {
 // Ditto for `{` and `}`. Hence +2 in the code below.
 #define MG_EOO(x)                                            \
   do {                                                       \
-    if (depth == ed && ci != ei) return MG_JSON_NOT_FOUND;   \
+    if (depth == ed && ci <= ei) return MG_JSON_NOT_FOUND;   \
     if (c != nesting[depth - 1] + 2) return MG_JSON_INVALID; \
     depth--;                                                 \
     MG_CHECKRET(x);                                          \

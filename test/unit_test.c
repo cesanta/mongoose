@@ -4025,6 +4025,11 @@ static void test_json(void) {
   ASSERT(mg_json_get(json, "$[0][1][0]", &n) == 5 && n == 1);
   ASSERT(mg_json_get(json, "$[0][1][1]", &n) == 7 && n == 1);
 
+  json = mg_str("[[],[1]]");
+  ASSERT(mg_json_get(json, "$[0][0]", &n) == MG_JSON_NOT_FOUND);
+  json = mg_str("[[1],[2]]");
+  ASSERT(mg_json_get(json, "$[0][1]", &n) == MG_JSON_NOT_FOUND);
+
   json = mg_str("[[1,2],3]");
   ASSERT(mg_json_get(json, "$", &n) == 0 && n == 9);
   ASSERT(mg_json_get(json, "$[0][0]", &n) == 2 && n == 1);
