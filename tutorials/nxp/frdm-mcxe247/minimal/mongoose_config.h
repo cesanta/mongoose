@@ -3,6 +3,7 @@
 // See https://mongoose.ws/docs/getting-started/build-environment/
 #define MG_ARCH MG_ARCH_ARMGCC
 #define MG_TLS MG_TLS_BUILTIN
+#define MG_OTA MG_OTA_MCXE247
 
 #define MG_ENABLE_TCPIP 1
 #define MG_ENABLE_DRIVER_MCXE 1
