@@ -267,9 +267,33 @@ MG_IRAM static void flash_wait(void) {
 
 static bool s_flash_irq_disabled;
 
+MG_IRAM static void flash_sync(void *addr, size_t len) {
+  // Include any sectors erased while programming their first page
+  size_t ss = s_mg_flash_frdm.secsz;
+  uintptr_t start = MG_ROUND_DOWN((uintptr_t) addr, ss);
+  uintptr_t end = MG_ROUND_UP((uintptr_t) addr + len, ss);
+  uintptr_t cache = 0x40033800;  // CACHE64_CTRL0 CCR (base + 0x800)
+
+  MG_DSB();
+  // Reset the FlexSPI AHB read buffers and IP FIFOs, even with CPU caches off
+  while ((MG_REG(MG_FLEXSPI_BASE + 0xe0) & 3U) != 3U) (void) 0;  // STS0
+  MG_REG(MG_FLEXSPI_BASE) |= MG_BIT(0);                         // MCR0 SWRESET
+  while (MG_REG(MG_FLEXSPI_BASE) & MG_BIT(0)) (void) 0;
+
+  if (MG_REG(cache) & MG_BIT(0)) {  // CCR ENCACHE
+    // CLCR: invalidate by physical address. Cache lines are 32 bytes
+    MG_SET_BITS(MG_REG(cache + 4), 3U << 24, MG_BIT(24) | MG_BIT(26));
+    for (; start < end; start += 32) {
+      MG_REG(cache + 8) = (uint32_t) start | MG_BIT(0);  // CSAR: address | LGO
+      while (MG_REG(cache + 8) & MG_BIT(0)) (void) 0;
+    }
+  }
+  MG_DSB();
+}
+
 MG_IRAM static bool mg_frdm_write(void *addr, const void *buf, size_t len) {
   struct mg_flexspi_nor_config config;
-  bool ok = false;
+  bool ok = false, sync = false;
   MG_ARM_DISABLE_IRQ();
   if (flash_init() != 0) goto fwxit;
   if (flexspi_nor_get_config(&config) != 0) goto fwxit;
@@ -288,6 +312,7 @@ MG_IRAM static bool mg_frdm_write(void *addr, const void *buf, size_t len) {
   ok = true;
 
   while (ok && src < end) {
+    sync = true;  // Erase/program may modify flash even on failure
     if (flash_page_start(dst) && flash_erase(&config, dst) == false) {
       ok = false;
       break;
@@ -318,6 +343,7 @@ MG_IRAM static bool mg_frdm_write(void *addr, const void *buf, size_t len) {
   }
   MG_INFO(("Flash write %lu bytes @ %p: %s.", len, dst, ok ? "ok" : "fail"));
 fwxit:
+  if (sync) flash_sync(addr, len);
   if (!s_flash_irq_disabled) MG_ARM_ENABLE_IRQ();
   return ok;
 }

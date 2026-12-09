@@ -27,10 +27,12 @@ uint64_t hal_get_tick(void) {
 };
 
 uint32_t SystemCoreClock = SYS_FREQUENCY;
-void SystemInit(void) {  // Called automatically by startup code
-  hal_system_init();     // Enable FPU
+void SystemInit(void) {  // Called before data and BSS initialization
+  hal_system_init();
   hal_clock_init();
-  SysTick_Config(SystemCoreClock / 1000);  // Sys tick every 1ms
+  if (SysTick_Config(SystemCoreClock / 1000U) != 0) {
+    for (;;) (void) 0;  // Invalid SysTick reload
+  }
 }
 
 void ExitRun0Mode(void) {

@@ -275,5 +275,6 @@ static inline void hal_system_init(void) {
   CLRSET(ITRC0->OUT_SEL[4][1], 0x3, 0x2);
   GDET0->GDET_ENABLE1 = 0;
   GDET1->GDET_ENABLE1 = 0;
+  SYSCON->ECC_ENABLE_CTRL = 0;  // disable RAM ECC, must do for this link.ld
 #endif
 }
