@@ -283,7 +283,8 @@ static void st67w6_handle_scan_result(char *data, size_t len) {
   if (val == 3 || val == 4 || val == 7) bss.security |= MG_WIFI_SECURITY_WPA2;
   if (val == 6 || val == 7) bss.security |= MG_WIFI_SECURITY_WPA3;
   if (val == 5) bss.security |= MG_WIFI_SECURITY_WPA_ENTERPRISE;
-  if (!mg_span(fields[1], &fields[0], &fields[1], ',')) return;
+  if (!mg_span(fields[1], &fields[0], &fields[1], ',') || fields[0].len < 2)
+    return;
   bss.SSID.buf = fields[0].buf + 1, bss.SSID.len = fields[0].len - 2;
   if (!mg_span(fields[1], &fields[0], &fields[1], ',')) return;
   while (fields[0].buf[0] == ' ') ++fields[0].buf, --fields[0].len;
