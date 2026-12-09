@@ -175,12 +175,10 @@ static void client_fn(struct mg_connection *c, int ev, void *ev_data) {
 }
 
 static void frag_recv_fn(struct mg_connection *c, int ev, void *ev_data) {
-  if (ev == MG_EV_ERROR) {
-    if (s_sent_fragment > 0) {
-      ASSERT(s_sent_fragment == 1);
-      ASSERT(strcmp((char *) ev_data, "Received fragmented packet") == 0);
-      s_sent_fragment = 2;
-    }
+  if (ev == MG_EV_ERROR && s_sent_fragment > 0) {
+    ASSERT(s_sent_fragment == 2);
+    ASSERT(strcmp((char *) ev_data, "Received fragmented datagram") == 0);
+    s_sent_fragment = 3;
   }
   (void) c, (void) ev_data;
 }
@@ -1255,12 +1253,19 @@ static void test_frag_recv_path(void) {
 
   init_tcp_handshake(&e, &ipp, &mgr);  // starts with seq_no=1000, ackno=2
 
-  // send fragmented TCP packet
+  // A fragmented TCP packet outside the receive window is ignored
   ip.frag = mg_htons(IP_MORE_FRAGS_MSK);  // setting More Fragments bit to 1
+  s_sent_fragment = 1;
+  create_tcp_simpleseg(&e, &ipp, 1000000, 2, TH_PUSH | TH_ACK, 1000);
+  mg_mgr_poll(&mgr, 0);
+  ASSERT(s_sent_fragment == 1);
+  ASSERT(mgr.conns->next != NULL);  // listener + established connection
+
+  // A fragmented TCP packet at the expected SEQ closes the connection
+  s_sent_fragment = 2;
   create_tcp_simpleseg(&e, &ipp, 1001, 2, TH_PUSH | TH_ACK, 1000);
-  s_sent_fragment = 1;           // "enable" fn
-  mg_mgr_poll(&mgr, 0);          // call it (process fake frag IP)
-  ASSERT(s_sent_fragment == 2);  // check it followed the right path
+  mg_mgr_poll(&mgr, 0);
+  ASSERT(s_sent_fragment == 3);
 
   s_driver_data.len = 0;
   mg_mgr_free(&mgr);

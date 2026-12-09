@@ -1871,6 +1871,15 @@ static void rx_tcp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     }  // else  silently discard
 }
 
+static void rx_tcp_frag(struct mg_tcpip_if *ifp, struct pkt *pkt) {
+  struct mg_connection *c = getpeer(ifp->mgr, pkt, false);
+  struct connstate *s;
+  if (c == NULL || c->is_connecting) return;
+  s = (struct connstate *) (c + 1);
+  if (mg_ntohl(pkt->tcp->seq) == s->ack)
+    proto_error(c, false, "Received fragmented datagram");
+}
+
 static void rx_ip(struct mg_tcpip_if *ifp, struct pkt *pkt) {
   uint8_t ihl;
   uint16_t frag, len;
@@ -1887,15 +1896,11 @@ static void rx_ip(struct mg_tcpip_if *ifp, struct pkt *pkt) {
   if (!ipcsum_ok(pkt->ip)) return;
   frag = mg_ntohs(pkt->ip->frag);
   if (frag & IP_FRAG_OFFSET_MSK) {  // Non-first fragment: ignore
-  } else if (frag & IP_MORE_FRAGS_MSK) {  // First fragment: find and close
-    if (pkt->ip->proto == 17 && pkt->pay.len >= sizeof(*pkt->udp))
-      pkt->udp = (struct udp *) pkt->pay.buf;
-    if (pkt->ip->proto == 6 && pkt->pay.len >= sizeof(*pkt->tcp))
+  } else if (frag & IP_MORE_FRAGS_MSK) {  // First fragment:
+    if (pkt->ip->proto == 6 && pkt->pay.len >= sizeof(*pkt->tcp)) {  // TCP:
       pkt->tcp = (struct tcp *) pkt->pay.buf;
-    if (pkt->udp || pkt->tcp) {
-      struct mg_connection *c = getpeer(ifp->mgr, pkt, false);
-      if (c) proto_error(c, false, "Received fragmented packet");
-    }  // else ignore                                      // else ignore
+      rx_tcp_frag(ifp, pkt);  // find peer and close if TCP is valid
+    } // else ignore
   } else if (pkt->ip->proto == 1) {
     pkt->icmp = (struct icmp *) (pkt->pay.buf);
     if (pkt->pay.len < sizeof(*pkt->icmp)) return;
@@ -1975,13 +1980,9 @@ static void rx_ip6(struct mg_tcpip_if *ifp, struct pkt *pkt) {
         if ((uint32_t) len + 8 > plen) return;    // Truncated (frag hdr = 8)
         if ((nhdr[2] | (nhdr[3] & 0xf8)) == 0) {  // First fragment
           size_t tlen = (size_t)(plen - len - 8);
-          if (nhdr[0] == 17 && tlen >= sizeof(*pkt->udp))
-            pkt->udp = (struct udp *) (nhdr + 8);
-          if (nhdr[0] == 6 && tlen >= sizeof(*pkt->tcp))
+          if (nhdr[0] == 6 && tlen >= sizeof(*pkt->tcp)) {  // TCP:
             pkt->tcp = (struct tcp *) (nhdr + 8);
-          if (pkt->udp || pkt->tcp) {
-            struct mg_connection *c = getpeer(ifp->mgr, pkt, false);
-            if (c) proto_error(c, false, "Received fragmented packet");
+            rx_tcp_frag(ifp, pkt);  // find peer and close if TCP is valid
           }  // else ignore
         }  // else ignore
         return;
