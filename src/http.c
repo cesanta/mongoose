@@ -1077,7 +1077,7 @@ void mg_http_stream_body(struct mg_connection *c, struct mg_http_message *hm,
                          void *user_data) {
   struct mg_upload_state *us = (struct mg_upload_state *) c->data;
   int code = 0;
-  size_t head_len = hm->head.len;
+  size_t ofs = (size_t) (hm->body.buf - (char *) c->recv.buf);
 
   // Catch upload requests early, without buffering whole body. Called on the
   // MG_EV_HTTP_HDRS event: we've received all HTTP headers but not necessarily
@@ -1116,7 +1116,7 @@ void mg_http_stream_body(struct mg_connection *c, struct mg_http_message *hm,
         mg_http_get_header(hm, "Expect") != NULL) {
       mg_http_reply(c, 100, NULL, "");  // If curl expects, we continue
     }
-    mg_iobuf_del(&c->recv, 0, head_len);  // Delete HTTP headers
+    mg_iobuf_del(&c->recv, 0, ofs);  // Delete data before the body
     mg_call(c, MG_EV_READ, &c->recv.len);  // Process the body bytes we have
   }
 }

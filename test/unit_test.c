@@ -3394,6 +3394,23 @@ static void test_http_upload(void) {
   const char *s = "ok (8 foo\nbar\n)\n";
 
   test_http_stream_errors();
+  // Stream a request preceded by an already processed pipelined request
+  {
+    const char *first = "GET / HTTP/1.1\r\n\r\n";
+    const char *second = "POST / HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc";
+    struct mg_connection c;
+    struct mg_http_message hm;
+    size_t n = strlen(first);
+    memset(&c, 0, sizeof(c));
+    s_cr_end = 0;
+    mg_iobuf_add(&c.recv, 0, first, n);
+    mg_iobuf_add(&c.recv, c.recv.len, second, strlen(second));
+    ASSERT(mg_http_parse((char *) c.recv.buf + n, c.recv.len - n, &hm) > 0);
+    mg_http_stream_body(&c, &hm, cr_cb, NULL);
+    ASSERT(s_cr_end == 1 && s_cr_len == 3 && memcmp(s_cr_buf, "abc", 3) == 0);
+    mg_iobuf_free(&c.recv);
+    mg_iobuf_free(&c.send);
+  }
   mg_mgr_init(&mgr);
   mg_http_listen(&mgr, url, us, NULL);
   mg_http_connect(&mgr, url, uc, (void *) &s);
