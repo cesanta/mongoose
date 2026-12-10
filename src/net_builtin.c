@@ -380,6 +380,7 @@ static const struct mg_addr ip6_allnodes = {
 static const uint8_t locpx[8] = {0xfe, 0x80, 0, 0, 0, 0, 0, 0};
 
 #define MG_IP6MATCH(a, b) (a[0] == b[0] && a[1] == b[1])
+#define MG_IP6UNSPEC(a) (a[0] == 0 && a[1] == 0)
 #endif
 
 static void settmout(struct mg_connection *c, uint8_t type) {
@@ -934,9 +935,9 @@ static void rx_ndp_ns(struct mg_tcpip_if *ifp, struct pkt *pkt) {
 // - use solicited node multicast to resolve a l2 address (l2_addr = NULL)
 // - use unicast to verify presence (l2_addr = neighbor l2 address)
 static void tx_ndp_ns(struct mg_tcpip_if *ifp, uint64_t *ip_dst,
-                      uint8_t *l2_addr) {
+                      uint8_t *l2_addr, bool ll) {
+  uint64_t *ip_src = ll ? ifp->ip6ll : ifp->ip6;
   uint8_t payload[4 + 16 + 16];  // NOTE(): 16 --> optional len upto 2 hw addr
-  uint64_t ip_unspec[2] = {0, 0};
   size_t payload_len = 20;
   bool mcast = (l2_addr == NULL);
   uint64_t ip_mcast[2] = {0, 0};
@@ -956,14 +957,12 @@ static void tx_ndp_ns(struct mg_tcpip_if *ifp, uint64_t *ip_dst,
     l2 = mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_MCAST6, &ipd);
   }
   payload_len = 20;
-  // TODO(robertc2000): using only link-local IP addr for now
-  // We might consider to add an option to use either link-local or global IP
-  if (!MG_IP6MATCH(ifp->ip6ll, ip_unspec)) {
+  if (!MG_IP6UNSPEC(ip_src)) {
     payload[20] = 1;  // 4.6.1, source hwaddr; option length in 8-byte units
     payload[21] = mg_l2_ip6put(ifp->l2type, ifp->mac, payload + 22);
     payload_len += 8 * payload[21];
   }
-  tx_icmp6(ifp, l2, ifp->ip6ll, mcast ? ip_mcast : ip_dst, 135, 0, payload,
+  tx_icmp6(ifp, l2, ip_src, mcast ? ip_mcast : ip_dst, 135, 0, payload,
            payload_len);
 }
 
@@ -971,11 +970,10 @@ static void tx_ndp_ns(struct mg_tcpip_if *ifp, uint64_t *ip_dst,
 static void tx_ndp_rs(struct mg_tcpip_if *ifp) {
   uint8_t payload[4 + 16];  // reserved + optional len upto 2 hw addr NOTE()
   size_t payload_len = 4;
-  uint64_t ip_unspec[2] = {0, 0};
 
   memset(payload, 0, sizeof(payload));
 
-  if (!MG_IP6MATCH(ifp->ip6ll, ip_unspec)) {
+  if (!MG_IP6UNSPEC(ifp->ip6ll)) {
     payload[4] = 1;  // 4.6.1, source hwaddr; option length in 8-byte units
     payload[5] = mg_l2_ip6put(ifp->l2type, ifp->mac, payload + 6);
     payload_len += 8 * payload[5];
@@ -1144,7 +1142,7 @@ static void onstate6change(struct mg_tcpip_if *ifp) {
                             (struct mg_addr *) &ip6_allnodes),
                 ifp->ip6ll, (uint64_t *) ip6_allnodes.addr.ip6, false,
                 ifp->mac);
-      if (ifp->ip6[0] != 0 && ifp->ip6[1] != 0)
+      if (!MG_IP6UNSPEC(ifp->ip6))
         tx_ndp_na(ifp,  // RFC-9131 4.1
                   mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_MCAST6,
                               (struct mg_addr *) &ip6_allrouters),
@@ -1159,9 +1157,9 @@ static void onstate6change(struct mg_tcpip_if *ifp) {
       ifp->is_ip6_changed = false;
     }
   } else if (ifp->state6 == MG_TCPIP_STATE_IP) {
-    if ((ifp->gw6[0] != 0 || ifp->gw6[1] != 0) &&
+    if (!MG_IP6UNSPEC(ifp->gw6) &&
         (ifp->l2type != MG_TCPIP_L2_PPP && ifp->l2type != MG_TCPIP_L2_PPPoE))
-      tx_ndp_ns(ifp, ifp->gw6, NULL);  // unsolicited GW hwaddr resolution
+      tx_ndp_ns(ifp, ifp->gw6, NULL, true);  // unsolicited GW hwaddr resolution
   } else if (ifp->state6 == MG_TCPIP_STATE_UP) {
     MG_INFO(("IP: %M", mg_print_ip6, &ifp->ip6ll));
   }
@@ -1374,13 +1372,14 @@ static struct mg_connection *accept_conn(struct mg_connection *lsn,
                                          struct pkt *pkt, uint16_t mss) {
   struct connstate *s;
   uint8_t *l2addr;
+  struct mg_tcpip_if *ifp = lsn->mgr->ifp;
   struct mg_connection *c = mg_alloc_conn(lsn->mgr);
   if (c == NULL) {
     MG_ERROR(("OOM"));
     return NULL;
   }
   s = (struct connstate *) (c + 1);
-  s->retransmit = lsn->mgr->ifp->enable_tcp_retransmit;
+  s->retransmit = ifp->enable_tcp_retransmit;
   s->txq.align = MG_TCPIP_TXQ_ALIGN;
   s->dmss = mss;  // from options in client SYN
   s->seq = mg_ntohl(pkt->tcp->ack), s->ack = mg_ntohl(pkt->tcp->seq);
@@ -1389,19 +1388,21 @@ static struct mg_connection *accept_conn(struct mg_connection *lsn,
   if (lsn->loc.is_ip6) {
     c->rem.addr.ip6[0] = pkt->ip6->src[0],
     c->rem.addr.ip6[1] = pkt->ip6->src[1], c->rem.is_ip6 = true;
-    c->loc.addr.ip6[0] = c->mgr->ifp->ip6[0],
-    c->loc.addr.ip6[1] = c->mgr->ifp->ip6[1], c->loc.is_ip6 = true;
-    // TODO(): compare lsn to link-local, or rem as link-local: use ll instead
+    if (pkt->ip6->dst[0] == ifp->ip6ll[0]) {  // link-local prefix
+      c->loc.addr.ip6[0] = ifp->ip6ll[0], c->loc.addr.ip6[1] = ifp->ip6ll[1];
+    } else {
+      c->loc.addr.ip6[0] = ifp->ip6[0], c->loc.addr.ip6[1] = ifp->ip6[1];
+    }
+    c->loc.is_ip6 = true;
   } else
 #endif
   {
     c->rem.addr.ip4 = pkt->ip->src;
-    c->loc.addr.ip4 = c->mgr->ifp->ip;
+    c->loc.addr.ip4 = ifp->ip;
   }
   c->rem.port = pkt->tcp->sport;
   c->loc.port = lsn->loc.port;
-  if ((l2addr = get_return_l2addr(lsn->mgr->ifp, &c->rem, false, pkt)) ==
-      NULL) {
+  if ((l2addr = get_return_l2addr(ifp, &c->rem, false, pkt)) == NULL) {
     mg_free(c);   // safety net for lousy networks, not actually needed
     return NULL;  // as path has already been checked at SYN (sending SYN+ACK)
   }
@@ -1459,10 +1460,14 @@ static bool udp_send(struct mg_connection *c, const void *buf, size_t len) {
   struct mg_addr ips;
   memset(&ips, 0, sizeof(ips));
 #if MG_ENABLE_IPV6
-  if (c->loc.is_ip6) {
-    ips.addr.ip6[0] = ifp->ip6[0], ips.addr.ip6[1] = ifp->ip6[1],
+  if (c->loc.is_ip6) {  // At [::] infer link-local from peer
+    if (MG_IP6UNSPEC(c->loc.addr.ip6) ? c->rem.addr.ip6[0] == ifp->ip6ll[0]
+                                      : c->loc.addr.ip6[0] == ifp->ip6ll[0]) {
+      ips.addr.ip6[0] = ifp->ip6ll[0], ips.addr.ip6[1] = ifp->ip6ll[1];
+    } else {
+      ips.addr.ip6[0] = ifp->ip6[0], ips.addr.ip6[1] = ifp->ip6[1];
+    }
     ips.is_ip6 = true;
-    // TODO(): detect link-local (c->rem) and use it
   } else
 #endif
   {
@@ -2124,14 +2129,14 @@ static void mg_ip6_link(struct mg_tcpip_if *ifp, bool drv_up, bool l2_up) {
   bool cur_drv = (ifp->state6 != MG_TCPIP_STATE_DOWN);
   bool cur_l2 = (ifp->state6 >= MG_TCPIP_STATE_UP);
   if (drv_up != cur_drv || l2_up != cur_l2) {  // link/L2 state has changed
-    if (ifp->l2type == MG_TCPIP_L2_ETH && l2_up && ifp->ip6ll[0] == 0 &&
-        ifp->ip6ll[1] == 0) {  // gen ll address
+    if (ifp->l2type == MG_TCPIP_L2_ETH && l2_up &&
+        MG_IP6UNSPEC(ifp->ip6ll)) {  // gen ll address
       mg_l2_genip6(ifp->l2type, ifp->ip6ll, 64, ifp->mac);
       memcpy(ifp->ip6ll, locpx, 8);  // RFC-4291 2.5.6; RFC-2464 5
     }  // just got our link local address if we didn't have one.
     // If static configuration is used, global addresses,
     // prefix length, and gw are already filled at this point.
-    if (ifp->ip6[0] == 0 && ifp->ip6[1] == 0) ifp->enable_slaac = true;
+    if (MG_IP6UNSPEC(ifp->ip6)) ifp->enable_slaac = true;
     if (!l2_up && ifp->enable_slaac) ifp->ip6[0] = ifp->ip6[1] = 0;
     ifp->state6 = !drv_up  ? MG_TCPIP_STATE_DOWN
                   : !l2_up ? MG_TCPIP_STATE_LINK_UP
@@ -2192,8 +2197,8 @@ static void mg_tcpip_poll(struct mg_tcpip_if *ifp, uint64_t now) {
     onstate6change(ifp);
   }
   if (expired_1000ms && ifp->state6 == MG_TCPIP_STATE_READY && !ifp->gw6_ready &&
-      (ifp->gw6[0] != 0 || ifp->gw6[1] != 0))
-    tx_ndp_ns(ifp, ifp->gw6, NULL);  // retry GW hwaddr resolution
+      !MG_IP6UNSPEC(ifp->gw6))
+    tx_ndp_ns(ifp, ifp->gw6, NULL, true);  // retry GW hwaddr resolution
 #endif
 
   {  // poll driver and let L2 do its work, if any
@@ -2372,13 +2377,12 @@ void mg_connect_resolved(struct mg_connection *c) {
   }  // otherwise retain an existing bound port
 #if MG_ENABLE_IPV6
   if (c->rem.is_ip6) {
-    if (c->loc.addr.ip6[0] == 0 && c->loc.addr.ip6[1] == 0 &&
-        c->rem.addr.ip6[0] == ifp->ip6ll[0]) {  // same local LAN, use ll
+    bool any = MG_IP6UNSPEC(c->loc.addr.ip6);
+    if (any && c->rem.addr.ip6[0] == ifp->ip6ll[0]) {  // same local LAN, use ll
       c->loc.addr.ip6[0] = ifp->ip6ll[0], c->loc.addr.ip6[1] = ifp->ip6ll[1];
-    } else if (c->loc.addr.ip6[0] == 0 && c->loc.addr.ip6[1] == 0) {
-      // Use global address
+    } else if (any) {  // Use global address
       c->loc.addr.ip6[0] = ifp->ip6[0], c->loc.addr.ip6[1] = ifp->ip6[1];
-    } // otherwise retain an existing bound address
+    }  // otherwise retain an existing bound address
     c->loc.is_ip6 = true;
   } else
 #endif
@@ -2400,7 +2404,8 @@ void mg_connect_resolved(struct mg_connection *c) {
             && !MG_IP6MATCH(c->rem.addr.ip6, ifp->gw6))) {  // and not gw
       // If we're in the same LAN, fire a Neighbor Solicitation
       MG_DEBUG(("%lu NS lookup...", c->id));
-      tx_ndp_ns(ifp, c->rem.addr.ip6, NULL);  // RFC-4861 4.3, requesting
+      tx_ndp_ns(ifp, c->rem.addr.ip6, NULL,
+                c->loc.addr.ip6[0] == ifp->ip6ll[0]);  // RFC-4861 4.3, request
       settmout(c, MIP_TTYPE_ARP);
       c->is_arplooking = 1;
     } else if (ifp->gw6_ready) {
