@@ -227,7 +227,7 @@ struct pkt {
 // L2 API
 void mg_l2_init(struct mg_tcpip_if *ifp);
 uint8_t *mg_l2_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
-                      uint8_t *src, uint8_t *dst, uint8_t *frame);
+                      uint8_t *src, uint8_t *dst, uint8_t *frame, uint8_t dscp);
 size_t mg_l2_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur);
 bool mg_l2_rx(struct mg_tcpip_if *ifp, enum mg_l2proto *proto,
               struct mg_str *pay, struct mg_str *raw);
@@ -407,7 +407,7 @@ void mg_tcpip_arp_request(struct mg_tcpip_if *ifp, uint32_t ip, uint8_t *mac) {
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct arp *arp = (struct arp *) mg_l2_header(
       ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac,
-      mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_BCAST, NULL), l2p);
+      mg_l2_mapip(ifp->l2type, MG_TCPIP_L2ADDR_BCAST, NULL), l2p, 0);
   memset(arp, 0, sizeof(*arp));
   arp->fmt = mg_htons(1), arp->pro = mg_htons(0x800), arp->hlen = 6,
   arp->plen = 4;
@@ -454,7 +454,7 @@ static struct ip *tx_ip(struct mg_tcpip_if *ifp, uint8_t *l2_dst, uint8_t proto,
   // ifp->tx.buf is 8-bit aligned, keep other headers as pointers, see pkt
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct ip *ip = (struct ip *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_IPV4,
-                                             ifp->mac, l2_dst, l2p);
+                                             ifp->mac, l2_dst, l2p, dscp);
   memset(ip, 0, sizeof(*ip));
   ip->ver = 0x45;  // Version 4, header length 5 words
   ip->tos = (uint8_t) (dscp << 2);
@@ -630,8 +630,9 @@ static void rx_arp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     // ARP request. Make a response, then send
     // MG_VERBOSE(("ARP req from %M", mg_print_ip4, &pkt->arp->spa));
     uint8_t *l2p = (uint8_t *) ifp->tx.buf;
-    struct arp *arp = (struct arp *) mg_l2_header(
-        ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac, mg_l2_getaddr(ifp, pkt->l2), l2p);
+    struct arp *arp =
+        (struct arp *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_ARP, ifp->mac,
+                                    mg_l2_getaddr(ifp, pkt->l2), l2p, 0);
     *arp = *pkt->arp;
     arp->op = mg_htons(2);
     memcpy(arp->tha, pkt->arp->sha, sizeof(pkt->arp->tha));
@@ -829,7 +830,7 @@ static struct ip6 *tx_ip6(struct mg_tcpip_if *ifp, uint8_t *l2_dst,
   // ifp->tx.buf is 8-bit aligned, keep other headers as pointers, see pkt
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   struct ip6 *ip6 = (struct ip6 *) mg_l2_header(ifp, MG_TCPIP_L2PROTO_IPV6,
-                                                ifp->mac, l2_dst, l2p);
+                                                ifp->mac, l2_dst, l2p, dscp);
   memset(ip6, 0, sizeof(*ip6));
   ip6->ver = (uint8_t) (0x60 | (dscp >> 2));  // Version 6, traffic class
   ip6->label[0] = (uint8_t) (dscp << 6);
