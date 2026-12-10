@@ -4253,6 +4253,9 @@ size_t mg_print_crash_record(void (*fn)(char, void *), void *arg, va_list *ap) {
 
 
 
+static const char s_text_hdrs[] = "Content-Type: text/plain; charset=utf-8\r\n"
+                                  "X-Content-Type-Options: nosniff\r\n";
+
 static int mg_ncasecmp(const char *s1, const char *s2, size_t len) {
   int diff = 0;
   if (len > 0) do {
@@ -5230,13 +5233,13 @@ long mg_http_upload(struct mg_connection *c, struct mg_http_message *hm,
     mg_http_reply(c, 400, "", "file required");
     res = -1;
   } else if (mg_path_is_sane(mg_str(file)) == false) {
-    mg_http_reply(c, 400, "", "%s: invalid file", file);
+    mg_http_reply(c, 400, s_text_hdrs, "%s: invalid file", file);
     res = -2;
   } else if (offset < 0) {
     mg_http_reply(c, 400, "", "offset required");
     res = -3;
   } else if ((size_t) offset + hm->body.len > max_size) {
-    mg_http_reply(c, 400, "", "%s: over max size of %lu", path,
+    mg_http_reply(c, 400, s_text_hdrs, "%s: over max size of %lu", path,
                   (unsigned long) max_size);
     res = -4;
   } else {
@@ -5246,10 +5249,10 @@ long mg_http_upload(struct mg_connection *c, struct mg_http_message *hm,
     if (offset == 0) fs->rm(path);  // If offset if 0, truncate file
     fs->st(path, &current_size, NULL);
     if (offset > 0 && current_size != (size_t) offset) {
-      mg_http_reply(c, 400, "", "%s: offset mismatch", path);
+      mg_http_reply(c, 400, s_text_hdrs, "%s: offset mismatch", path);
       res = -5;
     } else if ((fd = mg_fs_open(fs, path, MG_FS_WRITE)) == NULL) {
-      mg_http_reply(c, 400, "", "open(%s)", path);
+      mg_http_reply(c, 400, s_text_hdrs, "open(%s)", path);
       res = -6;
     } else {
       res = offset + (long) fs->wr(fd->fd, hm->body.buf, hm->body.len);
