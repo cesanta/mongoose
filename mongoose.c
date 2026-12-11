@@ -30616,7 +30616,7 @@ static bool mg_ws_client_handshake(struct mg_connection *c) {
   } else {
     return true;  // Request is not yet received, quit event handler
   }
-  return false;  // Continue event handler
+  return !c->is_websocket || c->is_closing;  // Continue event handler unless...
 }
 
 static void mg_ws_cb(struct mg_connection *c, int ev, void *ev_data) {
@@ -30628,7 +30628,8 @@ static void mg_ws_cb(struct mg_connection *c, int ev, void *ev_data) {
   if (ev == MG_EV_READ) {
     if (c->is_client && !c->is_websocket && mg_ws_client_handshake(c)) return;
 
-    while (ws_process(c->recv.buf + ofs, c->recv.len - ofs, &msg, &msk) > 0) {
+    while (!c->is_closing && !c->is_draining &&
+           ws_process(c->recv.buf + ofs, c->recv.len - ofs, &msg, &msk) > 0) {
       char *s = (char *) c->recv.buf + ofs + msg.header_len;
       struct mg_ws_message m;
       size_t len;
@@ -30680,7 +30681,7 @@ static void mg_ws_cb(struct mg_connection *c, int ev, void *ev_data) {
         default:
           // Per RFC-6455, close conn when an unknown op is recvd
           mg_error(c, "unknown WS op %d", op);
-          break;
+          return;
       }
 
       // Handle fragmented frames: strip header, keep in c->recv
