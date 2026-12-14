@@ -424,11 +424,10 @@ jobs:
     - run: sudo apt -y update ; sudo apt -y install libmbedtls-dev libwolfssl-dev valgrind
     - run: ./test/setup_mqtt_server.sh && make -C test valgrind SSL=${{ matrix.ssl }}
   macos:
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
         ssl: ["", BUILTIN, MBEDTLS, OPENSSL, WOLFSSL]
         select: [-DMG_ENABLE_POLL=0, -DMG_ENABLE_POLL=1]
         exclude:
@@ -438,22 +437,10 @@ jobs:
           select: -DMG_ENABLE_POLL=0
         - ssl: WOLFSSL
           select: -DMG_ENABLE_POLL=0
-        include:
-        - os: macos-latest
-          env:
-            tflags: -Wno-sign-conversion -Wno-undef # Workarounds for MbedTLS
-        - os: macos-15-intel
-          suffix: _x64
-          ssl: BUILTIN
-          select: -DMG_ENABLE_POLL=0
-        - os: macos-15-intel
-          suffix: _x64
-          ssl: BUILTIN
-          select: -DMG_ENABLE_POLL=1
-    name: macos${{ matrix.suffix }} SSL=${{ matrix.ssl }} TFLAGS=${{ matrix.select }}
+    name: macos SSL=${{ matrix.ssl }} TFLAGS=${{ matrix.select }}
     env:
       SSL: ${{ matrix.ssl }}
-      TFLAGS: ${{ matrix.select }} -DMQTT_LOCALHOST -DNO_ABORT ${{ matrix.env.tflags }}
+      TFLAGS: ${{ matrix.select }} -DMQTT_LOCALHOST ${{ matrix.env.tflags }} -DNO_ABORT -Wno-sign-conversion -Wno-undef # Workarounds for MbedTLS
       HOMEBREW_NO_AUTO_UPDATE: 1
     steps:
     - uses: actions/checkout@v5
@@ -468,7 +455,7 @@ jobs:
       run: |
         cat log
         test/health.awk < log > json
-        scp -o "StrictHostKeyChecking=no" json "root@176.9.217.245:/data/downloads/health/macos${{ matrix.suffix }}_test_cc_${{ matrix.ssl }}_${{ matrix.select }}_$(date +"%Y%m%d").json"
+        scp -o "StrictHostKeyChecking=no" json "root@176.9.217.245:/data/downloads/health/macos_test_cc_${{ matrix.ssl }}_${{ matrix.select }}_$(date +"%Y%m%d").json"
 
   windows:
     runs-on: ubuntu-24.04  # Ubuntu 26.04 Docker 29.4.2 breaks 32-bit Wine; switch at >= 29.4.3
