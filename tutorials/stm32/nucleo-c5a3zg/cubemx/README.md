@@ -1,3 +1,5 @@
+See full project at https://github.com/mongoose-examples/nucleo-c5a3zg-dashboard-full
+
 # Nucleo-C5A3ZI Mongoose Integration
 
 The `.ioc2` file in this directory is pre-configured. Note that after the

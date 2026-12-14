@@ -656,10 +656,6 @@
     "useCustomInstallPaths": true,
     "customPackPaths": [
       {
-        "packName": "Cesanta.I-CUBE-Mongoose.7.23.2",
-        "folder": "middleware/Mongoose"
-      },
-      {
         "packName": "STMicroelectronics.CMSIS.6.3.0",
         "folder": "arch/cmsis"
       },
@@ -695,7 +691,8 @@
       }
     },
     "lastUsedFormat": "CMake"
-  }
+  },
+  "version": 2
 }"""
 "File: .settings/exti.store.json" = """
 {
@@ -1550,7 +1547,7 @@
   ],
   "children": []
 }"""
-"File: c5.csolution.yml" = """
+"File: nucleo-c5a3zg.csolution.yml" = """
 # yaml-language-server: $schema=https://raw.githubusercontent.com/Open-CMSIS-Pack/devtools/schemas/projmgr/2.11.0/tools/projmgr/schemas/csolution.schema.json
 solution:
   output-dirs:
@@ -1582,9 +1579,8 @@ solution:
     - type: STM32C5A3ZGT6
       device: STM32C5A3ZGT6
   projects:
-    - project: project/c5.cproject.yml
+    - project: project/nucleo-c5a3zg.cproject.yml
   packs:
-    - pack: Cesanta::I-CUBE-Mongoose@7.23.2
     - pack: STMicroelectronics::CMSIS@6.3.0
     - pack: STMicroelectronics::stm32c5xx_dfp@2.1.0
     - pack: STMicroelectronics::stm32c5xx_hal_drivers@2.1.0
@@ -1597,7 +1593,7 @@ solution:
       "id": "96bb7bee-0b22-446f-9659-deebecd050dd",
       "name": "application",
       "files": [
-        "c5.csolution.yml"
+        "nucleo-c5a3zg.csolution.yml"
       ]
     }
   ],
@@ -1618,8 +1614,7 @@ solution:
     "LwIP",
     "LevelX",
     "FreeRTOS",
-    "FileX",
-    "Mongoose"
+    "FileX"
   ],
   "utilities": [
     "Thread_Safe_LibC",
@@ -1780,14 +1775,6 @@ solution:
         "label": "STM32 HAL:ETH",
         "expanded": true,
         "userAdded": false
-      },
-      {
-        "$type": "http://st.com/schema/sw-composer#//SingleInstanceSWComponent",
-        "id": "1c941dce-9cdd-46f2-b21a-186dae122778",
-        "componentDescriptionId": "Cesanta.I-CUBE-Mongoose.7.23.2$Cesanta::Mongoose:Networking Core@7.23.2",
-        "label": "Networking Core",
-        "expanded": true,
-        "userAdded": true
       },
       {
         "$type": "http://st.com/schema/sw-composer#//MultiInstanceSWComponent",
@@ -3206,20 +3193,6 @@ solution:
           }
         }
       ],
-      "Cesanta.I-CUBE-Mongoose.7.23.2$Cesanta::Mongoose:Networking Core@7.23.2": [
-        {
-          "index": 7,
-          "instanceId": "5ad405e9-fc54-4262-a8d4-016aa2770014",
-          "entity": "unknown",
-          "settings": {
-            "parameters": {
-              "info": {
-                "description": "Mongoose networking library: TCP/IP, TLS, HTTP, WebSocket, MQTT, OTA. Edit mongoose_config.h to configure it."
-              }
-            }
-          }
-        }
-      ],
       "STMicroelectronics.stm32c5xx_hal_drivers.2.1.0$STMicroelectronics::Device:STM32CubeMX2 Config:UART@2.1.0#HAL CORE GPIO DMA Init and UART": [
         {
           "index": 8,
@@ -3551,7 +3524,7 @@ solution:
     "version": 2
   }
 }"""
-"File: project/c5.cproject.yml" = """
+"File: project/nucleo-c5a3zg.cproject.yml" = """
 # yaml-language-server: $schema=https://raw.githubusercontent.com/Open-CMSIS-Pack/devtools/schemas/projmgr/2.11.0/tools/projmgr/schemas/cproject.schema.json
 project:
   processor:
@@ -3794,7 +3767,6 @@ project:
       for-context:
         - .debug_IAR
   components:
-    - component: Cesanta::Mongoose:Networking Core@7.23.2
     - component: STMicroelectronics::Application:stm32cubemx2_templates&no os@2.1.0
     - component: STMicroelectronics::CMSIS:CORE@6.2.0
     - component: STMicroelectronics::Device:Startup@2.1.0
@@ -3842,7 +3814,7 @@ project:
       "id": "221b8ddd-b2b7-4a03-94c0-e5989cd20a84",
       "name": "component",
       "files": [
-        "c5.cproject.yml"
+        "nucleo-c5a3zg.cproject.yml"
       ]
     }
   ],
@@ -3850,6 +3822,6 @@ project:
 }"""
 
 ["Project Description"]
-workingAreaId = "50b35702-3fcd-40ea-a923-c04282badfbe"
+workingAreaId = "446af8cc-dad7-4f3c-9916-46e7a10fc0f8"
 version = "1"
-mx2Version = "1.1.2"
+mx2Version = "1.2.0"
