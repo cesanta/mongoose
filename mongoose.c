@@ -36021,7 +36021,8 @@ static bool mg_rw612_imumc_send(const uint8_t *p, size_t len) {
     size_t n = len < MGI_TXBUF_LEN ? len : MGI_TXBUF_LEN;
     uint64_t expire = mg_millis() + 100;
     struct mg_rw612_imumc im;
-    uint32_t i;
+    uint32_t payload[sizeof(im) / sizeof(uint32_t)], i;
+    volatile uint8_t *dst;
     while (s->free_bufs == 0) {
       mg_rw612_poll_imu();
       if (mg_millis() > expire) return false;
@@ -36031,8 +36032,13 @@ static bool mg_rw612_imumc_send(const uint8_t *p, size_t len) {
     memset(&im, 0, sizeof(im));
     im.src = MGI_EPT_LOCAL, im.dst = MGI_EPT_REMOTE, im.len = (uint16_t) n;
     im.data = MGI_TXBUF + i * MGI_TXBUF_LEN;
-    memcpy((void *) (uintptr_t) im.data, p, n);
-    mg_rw612_imu_send(MGI_MSG_IMUMC, 0, (uint32_t *) &im, sizeof(im) / 4);
+    // Shared RAM is in the Device region. memcpy() can use unaligned stores.
+    dst = (volatile uint8_t *) (uintptr_t) im.data;
+    for (i = 0; i < n; i++) dst[i] = p[i];
+    // Copy the object representation instead of aliasing its uint16_t fields.
+    memcpy(payload, &im, sizeof(im));
+    mg_rw612_imu_send(MGI_MSG_IMUMC, 0, payload,
+                      sizeof(payload) / sizeof(payload[0]));
     p += n, len -= n;
   }
   return true;
