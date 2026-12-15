@@ -22939,7 +22939,11 @@ void mg_tls_init(struct mg_connection *c, const struct mg_tls_opts *opts) {
   if (c->is_client && opts->name.buf != NULL && opts->name.len > 0 &&
       opts->name.buf[0] != '\0') {
     char *host = mg_mprintf("%.*s", opts->name.len, opts->name.buf);
-    mbedtls_ssl_set_hostname(&tls->ssl, host);
+    if (host == NULL || (rc = mbedtls_ssl_set_hostname(&tls->ssl, host)) != 0) {
+      mg_free(host);
+      mg_error(c, "host err %#x", -mg_tls_err(c, rc));
+      goto fail;
+    }
 #if !defined(MBEDTLS_VERSION_NUMBER) || MBEDTLS_VERSION_NUMBER < 0x03030000 || \
     MBEDTLS_VERSION_NUMBER >= 0x04000000
     // NOTE: MBEDTLS_SSL_VERIFY_OPTIONAL is not supported for TLS1.3 on client
@@ -23064,7 +23068,10 @@ long mg_tls_flush(struct mg_connection *c) {
 void mg_tls_ctx_init(struct mg_mgr *mgr) {
 #if defined(MBEDTLS_VERSION_NUMBER) && MBEDTLS_VERSION_NUMBER >= 0x03000000 && \
     defined(MBEDTLS_PSA_CRYPTO_C)
-  psa_crypto_init();  // Initializes global PSA resources, no-op if already done
+  if (psa_crypto_init() != PSA_SUCCESS) {  // Initializes global PSA resources,
+    MG_ERROR(("PSA init failed"));         // no-op if already done
+    return;
+  }
 #endif
 #ifdef MBEDTLS_SSL_SESSION_TICKETS
   {
@@ -23141,24 +23148,26 @@ static int mg_tls_err(struct mg_connection *c, struct mg_tls *tls, int res) {
 }
 
 #if MG_TLS != MG_TLS_WOLFSSL
-static STACK_OF(X509_INFO) * load_ca_certs(struct mg_str ca) {
-  BIO *bio = BIO_new_mem_buf(ca.buf, (int) ca.len);
-  STACK_OF(X509_INFO) *certs =
-      bio ? PEM_X509_INFO_read_bio(bio, NULL, NULL, NULL) : NULL;
-  if (bio) BIO_free(bio);
-  return certs;
-}
-
-static bool add_ca_certs(SSL_CTX *ctx, STACK_OF(X509_INFO) * certs) {
+static bool load_ca_certs(SSL_CTX *ctx, struct mg_str ca) {
+  STACK_OF(X509_INFO) * certs;
+  X509_STORE *cert_store;
+  BIO *bio;
+  bool rc = true;
   int i;
-  X509_STORE *cert_store = SSL_CTX_get_cert_store(ctx);
-  if (cert_store == NULL) return false;
+  if ((cert_store = SSL_CTX_get_cert_store(ctx)) == NULL) return false;
+  if ((bio = BIO_new_mem_buf(ca.buf, (int) ca.len)) == NULL) return false;
+  certs = PEM_X509_INFO_read_bio(bio, NULL, NULL, NULL);
+  BIO_free(bio);
+  if (certs == NULL) return false;
   for (i = 0; i < sk_X509_INFO_num(certs); i++) {
     X509_INFO *cert_info = sk_X509_INFO_value(certs, i);
-    if (cert_info->x509 && !X509_STORE_add_cert(cert_store, cert_info->x509))
-      return false;
+    if (cert_info->x509 && !X509_STORE_add_cert(cert_store, cert_info->x509)) {
+      rc = false;
+      break;
+    }
   }
-  return true;
+  sk_X509_INFO_pop_free(certs, X509_INFO_free);
+  return rc;
 }
 #endif
 
@@ -23333,9 +23342,7 @@ if (c->is_client && opts->name.buf != NULL && opts->name.len > 0 && opts->name.b
       goto fail;
     }
 #else
-    STACK_OF(X509_INFO) *certs = load_ca_certs(opts->ca);
-    rc = add_ca_certs(tls->ctx, certs);
-    sk_X509_INFO_pop_free(certs, X509_INFO_free);
+    rc = load_ca_certs(tls->ctx, opts->ca);
     if (!rc) {
       mg_error(c, "CA err");
       goto fail;
@@ -23369,23 +23376,29 @@ if (c->is_client && opts->name.buf != NULL && opts->name.len > 0 && opts->name.b
 #if OPENSSL_VERSION_NUMBER >= 0x10100000L
   if (tls->name != NULL) {
 #if MG_TLS != MG_TLS_WOLFSSL || LIBWOLFSSL_VERSION_HEX >= 0x05005002
-    SSL_set1_host(tls->ssl, tls->name);
+    rc = SSL_set1_host(tls->ssl, tls->name);
 #else
-    X509_VERIFY_PARAM_set1_host(SSL_get0_param(tls->ssl), tls->name, 0);
+    rc = X509_VERIFY_PARAM_set1_host(SSL_get0_param(tls->ssl), tls->name, 0);
 #endif
-    SSL_set_tlsext_host_name(tls->ssl, tls->name);
+    if (rc != 1 || SSL_set_tlsext_host_name(tls->ssl, tls->name) != 1) {
+      mg_error(c, "hostname setup failed");
+      goto fail;
+    }
   }
 #endif
 #if MG_TLS == MG_TLS_WOLFSSL
   tls->bm = BIO_meth_new(0, "bio_mg");
 #else
+  // TODO(): BIO_get_new_index() is limited and per connection, evaluate this
   tls->bm = BIO_meth_new(BIO_get_new_index() | BIO_TYPE_SOURCE_SINK, "bio_mg");
 #endif
-  BIO_meth_set_write(tls->bm, mg_bio_write);
-  BIO_meth_set_read(tls->bm, mg_bio_read);
-  BIO_meth_set_ctrl(tls->bm, mg_bio_ctrl);
-
-  bio = BIO_new(tls->bm);
+  if (tls->bm == NULL || BIO_meth_set_write(tls->bm, mg_bio_write) == 0 ||
+      BIO_meth_set_read(tls->bm, mg_bio_read) == 0 ||
+      BIO_meth_set_ctrl(tls->bm, mg_bio_ctrl) == 0 ||
+      (bio = BIO_new(tls->bm)) == NULL) {
+    mg_error(c, "BIO err");
+    goto fail;
+  }
   BIO_set_data(bio, c);
   SSL_set_bio(tls->ssl, bio, bio);
 
