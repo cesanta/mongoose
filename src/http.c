@@ -191,8 +191,10 @@ int mg_http_get_request_len(const unsigned char *buf, size_t buf_len) {
   for (i = 0; i < buf_len; i++) {
     if (!isok(buf[i])) return -1;
     if ((i > 0 && buf[i] == '\n' && buf[i - 1] == '\n') ||
-        (i > 3 && buf[i] == '\n' && buf[i - 1] == '\r' && buf[i - 2] == '\n'))
+        (i > 3 && buf[i] == '\n' && buf[i - 1] == '\r' && buf[i - 2] == '\n')) {
+      if (i >= (size_t) (~0U >> 1)) return -1;
       return (int) i + 1;
+    }
   }
   return 0;
 }
@@ -276,14 +278,15 @@ static bool mg_http_parse_headers(const char *s, const char *end,
 
 int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
   int is_response, req_len = mg_http_get_request_len((unsigned char *) s, len);
-  const char *end = s == NULL ? NULL : s + req_len, *qs;  // Cannot add to NULL
+  const char *end, *qs;
   const struct mg_str *cl;
   size_t n;
   bool version_prefix_valid;
 
   memset(hm, 0, sizeof(*hm));
   if (req_len <= 0) return req_len;
-
+  end = s == NULL ? NULL : s + req_len;  // Cannot add to NULL
+  
   hm->message.buf = hm->head.buf = (char *) s;
   hm->body.buf = (char *) end;
   hm->head.len = (size_t) req_len;
@@ -332,6 +335,7 @@ int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
   if (cl != NULL) {
     if (mg_to_size_t(*cl, &hm->body.len) == false) return -1;
     hm->message.len = (size_t) req_len + hm->body.len;
+    if (hm->message.len < (size_t) req_len) return -1;  // Overflow
   }
 
   // mg_http_parse() is used to parse both HTTP requests and HTTP
@@ -351,7 +355,6 @@ int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
     hm->body.len = 0;
     hm->message.len = (size_t) req_len;
   }
-  if (hm->message.len < (size_t) req_len) return -1;  // Overflow protection
 
   return req_len;
 }

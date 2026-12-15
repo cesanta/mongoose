@@ -4436,8 +4436,10 @@ int mg_http_get_request_len(const unsigned char *buf, size_t buf_len) {
   for (i = 0; i < buf_len; i++) {
     if (!isok(buf[i])) return -1;
     if ((i > 0 && buf[i] == '\n' && buf[i - 1] == '\n') ||
-        (i > 3 && buf[i] == '\n' && buf[i - 1] == '\r' && buf[i - 2] == '\n'))
+        (i > 3 && buf[i] == '\n' && buf[i - 1] == '\r' && buf[i - 2] == '\n')) {
+      if (i >= (size_t) (~0U >> 1)) return -1;
       return (int) i + 1;
+    }
   }
   return 0;
 }
@@ -4521,14 +4523,15 @@ static bool mg_http_parse_headers(const char *s, const char *end,
 
 int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
   int is_response, req_len = mg_http_get_request_len((unsigned char *) s, len);
-  const char *end = s == NULL ? NULL : s + req_len, *qs;  // Cannot add to NULL
+  const char *end, *qs;
   const struct mg_str *cl;
   size_t n;
   bool version_prefix_valid;
 
   memset(hm, 0, sizeof(*hm));
   if (req_len <= 0) return req_len;
-
+  end = s == NULL ? NULL : s + req_len;  // Cannot add to NULL
+  
   hm->message.buf = hm->head.buf = (char *) s;
   hm->body.buf = (char *) end;
   hm->head.len = (size_t) req_len;
@@ -4577,6 +4580,7 @@ int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
   if (cl != NULL) {
     if (mg_to_size_t(*cl, &hm->body.len) == false) return -1;
     hm->message.len = (size_t) req_len + hm->body.len;
+    if (hm->message.len < (size_t) req_len) return -1;  // Overflow
   }
 
   // mg_http_parse() is used to parse both HTTP requests and HTTP
@@ -4596,7 +4600,6 @@ int mg_http_parse(const char *s, size_t len, struct mg_http_message *hm) {
     hm->body.len = 0;
     hm->message.len = (size_t) req_len;
   }
-  if (hm->message.len < (size_t) req_len) return -1;  // Overflow protection
 
   return req_len;
 }
@@ -10411,7 +10414,7 @@ static bool rx_udp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     return false;  // safety net for lousy networks
   memcpy(s->mac, l2addr, sizeof(s->mac));
   if (c->recv.len >= MG_MAX_RECV_SIZE) {
-    proto_error(c, false, "max_recv_buf_size reached");
+    proto_error(c, false, "MG_MAX_RECV_SIZE");
   } else if (c->recv.size - c->recv.len < pkt->pay.len &&
              !mg_iobuf_resize(&c->recv, c->recv.len + pkt->pay.len)) {
     proto_error(c, false, "oom");
@@ -10684,10 +10687,11 @@ long mg_io_send(struct mg_connection *c, const void *buf, size_t len) {
 }
 
 static void handle_tls_recv(struct mg_connection *c) {
-  size_t avail = mg_tls_pending(c);  // will change after mg_tls_recv()
-  size_t min = avail > MG_MAX_RECV_SIZE ? MG_MAX_RECV_SIZE : avail;
+  size_t av = mg_tls_pending(c);  // avail data, changes after mg_tls_recv()
   struct mg_iobuf *io = &c->recv;  // allocated on first avail > 0
-  if (io->size - io->len < min && !mg_iobuf_resize(io, io->len + min)) {
+  if (io->len >= MG_MAX_RECV_SIZE || av > MG_MAX_RECV_SIZE - io->len) {
+    proto_error(c, true, "MG_MAX_RECV_SIZE");
+  } else if (io->size - io->len < av && !mg_iobuf_resize(io, io->len + av)) {
     proto_error(c, true, "oom");
   } else {
     // Decrypt data directly into c->recv. If io->buf = NULL or
@@ -10812,7 +10816,10 @@ static void read_conn(struct mg_connection *c, struct pkt *pkt) {
       s->twclosure = true;
   }
   if (pkt->pay.len == 0) return;
-  if (!c->is_closing && io->size - io->len < pkt->pay.len &&
+  if (io->len >= MG_MAX_RECV_SIZE) {
+    proto_error(c, true, "MG_MAX_RECV_SIZE");
+    return;  // drop it
+  } else if (!c->is_closing && io->size - io->len < pkt->pay.len &&
       !mg_iobuf_resize(io, io->len + pkt->pay.len)) {
     proto_error(c, true, "oom");
     return;  // drop it

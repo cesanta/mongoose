@@ -1262,7 +1262,7 @@ static bool rx_udp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     return false;  // safety net for lousy networks
   memcpy(s->mac, l2addr, sizeof(s->mac));
   if (c->recv.len >= MG_MAX_RECV_SIZE) {
-    proto_error(c, false, "max_recv_buf_size reached");
+    proto_error(c, false, "MG_MAX_RECV_SIZE");
   } else if (c->recv.size - c->recv.len < pkt->pay.len &&
              !mg_iobuf_resize(&c->recv, c->recv.len + pkt->pay.len)) {
     proto_error(c, false, "oom");
@@ -1535,10 +1535,11 @@ long mg_io_send(struct mg_connection *c, const void *buf, size_t len) {
 }
 
 static void handle_tls_recv(struct mg_connection *c) {
-  size_t avail = mg_tls_pending(c);  // will change after mg_tls_recv()
-  size_t min = avail > MG_MAX_RECV_SIZE ? MG_MAX_RECV_SIZE : avail;
+  size_t av = mg_tls_pending(c);  // avail data, changes after mg_tls_recv()
   struct mg_iobuf *io = &c->recv;  // allocated on first avail > 0
-  if (io->size - io->len < min && !mg_iobuf_resize(io, io->len + min)) {
+  if (io->len >= MG_MAX_RECV_SIZE || av > MG_MAX_RECV_SIZE - io->len) {
+    proto_error(c, true, "MG_MAX_RECV_SIZE");
+  } else if (io->size - io->len < av && !mg_iobuf_resize(io, io->len + av)) {
     proto_error(c, true, "oom");
   } else {
     // Decrypt data directly into c->recv. If io->buf = NULL or
@@ -1663,7 +1664,10 @@ static void read_conn(struct mg_connection *c, struct pkt *pkt) {
       s->twclosure = true;
   }
   if (pkt->pay.len == 0) return;
-  if (!c->is_closing && io->size - io->len < pkt->pay.len &&
+  if (io->len >= MG_MAX_RECV_SIZE) {
+    proto_error(c, true, "MG_MAX_RECV_SIZE");
+    return;  // drop it
+  } else if (!c->is_closing && io->size - io->len < pkt->pay.len &&
       !mg_iobuf_resize(io, io->len + pkt->pay.len)) {
     proto_error(c, true, "oom");
     return;  // drop it
