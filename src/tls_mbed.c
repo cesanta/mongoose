@@ -141,7 +141,11 @@ void mg_tls_init(struct mg_connection *c, const struct mg_tls_opts *opts) {
   if (c->is_client && opts->name.buf != NULL && opts->name.len > 0 &&
       opts->name.buf[0] != '\0') {
     char *host = mg_mprintf("%.*s", opts->name.len, opts->name.buf);
-    mbedtls_ssl_set_hostname(&tls->ssl, host);
+    if (host == NULL || (rc = mbedtls_ssl_set_hostname(&tls->ssl, host)) != 0) {
+      mg_free(host);
+      mg_error(c, "host err %#x", -mg_tls_err(c, rc));
+      goto fail;
+    }
 #if !defined(MBEDTLS_VERSION_NUMBER) || MBEDTLS_VERSION_NUMBER < 0x03030000 || \
     MBEDTLS_VERSION_NUMBER >= 0x04000000
     // NOTE: MBEDTLS_SSL_VERIFY_OPTIONAL is not supported for TLS1.3 on client
@@ -266,7 +270,10 @@ long mg_tls_flush(struct mg_connection *c) {
 void mg_tls_ctx_init(struct mg_mgr *mgr) {
 #if defined(MBEDTLS_VERSION_NUMBER) && MBEDTLS_VERSION_NUMBER >= 0x03000000 && \
     defined(MBEDTLS_PSA_CRYPTO_C)
-  psa_crypto_init();  // Initializes global PSA resources, no-op if already done
+  if (psa_crypto_init() != PSA_SUCCESS) {  // Initializes global PSA resources,
+    MG_ERROR(("PSA init failed"));         // no-op if already done
+    return;
+  }
 #endif
 #ifdef MBEDTLS_SSL_SESSION_TICKETS
   {
