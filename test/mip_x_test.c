@@ -505,8 +505,9 @@ static void test_http_server(struct mg_mgr *mgr) {
 }
 
 static void test_tls(struct mg_mgr *mgr) {
-#if MG_TLS && 0  // TODO(cpq): restore multi-record TLS test
+#if MG_TLS
   char buf[FETCH_BUF_SIZE];  // make sure it can hold Makefile
+  char url[256];
   mg_mem_files = mg_packed_files;  // Use generated packed filesystem
   struct mg_str data = mg_unpacked("/Makefile");
   if (host_ip == NULL) {
@@ -517,20 +518,18 @@ static void test_tls(struct mg_mgr *mgr) {
   printf("NO SIMPLE TLS TEST, no known way to connect to ourselves and no server in HOST_IP\n");
 #if MG_TLS == MG_TLS_BUILTIN && defined(__linux__) && \
     MG_ENABLE_CHACHA20  // skip for non-CHACHA tests
-  // - Fire patched server, test multiple TLS records per TCP segment handling
-  // skip other TLS stacks to avoid "bad client hello", we are 1.3 only
-  if (access("tls_multirec/server", X_OK) == 0) {
-    char url[256];
-    mg_snrintf(url, sizeof(url), "https://%s:8443", host_ip);
-    ASSERT(system("tls_multirec/server -d tls_multirec &") == 0);
+  if (access("./multirec_server", X_OK) == 0) {
+    // Fire a current Mongoose server with small TLS records.
+    ASSERT(system("./multirec_server -d . -l https://0.0.0.0:8443 >/dev/null 2>&1 &") == 0);
     sleep(1);
+    mg_snprintf(url, sizeof(url), "https://%s:8443", host_ip);
     // fetch() needs to loop enough times in order to process all TLS records;
     // otherwise it will end with 200 and shorter file contents
     ASSERT(fetch(mgr, buf, url, "GET /thefile HTTP/1.0\n\n") == 200);
-    ASSERT(cmpbody(buf, data.buf) == 0);  // "thefile" links to Makefile
-    ASSERT(system("killall tls_multirec/server") == 0);
+    ASSERT(cmpbody(buf, data.buf) == 0);
+    ASSERT(system("killall multirec_server") == 0);
   } else {
-    printf("SKIPPED TLS MULTIPLE RECORDS TEST, tls_multirec/server NOT PRESENT\n");
+    printf("SKIPPED TLS MULTIPLE RECORDS TEST, multirec_server NOT PRESENT\n");
   }
 #else
   printf("SKIPPED TLS MULTIPLE RECORDS TEST, not a known TLS 1.3 stack\n");
