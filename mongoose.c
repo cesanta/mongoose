@@ -19893,7 +19893,8 @@ static uint64_t asnt2t(uint8_t *v, uint8_t type) {
 }
 
 static int mg_tls_parse_cert_der(void *buf, size_t dersz,
-                                 struct mg_tls_cert *cert) {
+                                 struct mg_tls_cert *cert,
+                                 struct mg_der_tlv *opt) {
   uint8_t *tbs, *der = (uint8_t *) buf;
   size_t tbssz;
   struct mg_der_tlv root, tbs_cert, field, algo;  // pubkey, signature;
@@ -20033,6 +20034,7 @@ static int mg_tls_parse_cert_der(void *buf, size_t dersz,
     cert->pubkey = mg_str_n((char *) pki_key.value + 1, pki_key.len - 1);
   }
 
+  if (opt != NULL) *opt = tbs_cert;
   { // parse optional fields
     int r; // unique ids
     while ((r = mg_der_next(&tbs_cert, &field)) > 0 && field.type == 0xa1);
@@ -20088,22 +20090,36 @@ static int countdots(struct mg_str s) {
   return count;
 }
 
-static int mg_tls_verify_cert_san(const uint8_t *der, size_t dersz,
+static int mg_tls_verify_cert_san(struct mg_der_tlv opt,
                                   const char *server_name,
                                   struct mg_addr *ref_ip) {
-  struct mg_der_tlv root, field, name;
+  struct mg_der_tlv field, ext, entry, oid, name;
   int r;
-  bool is_addr = ref_ip != NULL;
-  if (mg_der_parse((uint8_t *) der, dersz, &root) < 0) {
-    MG_ERROR(("failed to parse certificate"));
+  bool is_addr = ref_ip != NULL, found = false;
+  while ((r = mg_der_next(&opt, &field)) > 0 && // skip optional unique ID
+         (field.type == 0x81 || field.type == 0x82));
+  if (r < 0) return -1;
+  if (r == 0) return 0;  // No extensions
+  if (field.type != 0xa3 || opt.len != 0 ||
+      mg_der_next(&field, &ext) <= 0 || ext.type != 0x30 || field.len != 0)
     return -1;
+  while ((r = mg_der_next(&ext, &entry)) > 0) {
+    if (entry.type != 0x30 || mg_der_next(&entry, &oid) <= 0 || oid.type != 0x06)
+      return -1; // sequence
+    if (oid.len == 3 && memcmp(oid.value, "\x55\x1d\x11", 3) == 0) {  // SAN
+      if (mg_der_next(&entry, &field) <= 0) return -1;
+      if (field.type == 0x01 &&   // Optional critical flag
+          (field.len != 1 || mg_der_next(&entry, &field) <= 0)) return -1;
+      if (field.type != 0x04 || entry.len != 0) return -1; // octet string
+      found = true;
+      break;
+    }
   }
-  if ((r = mg_der_find_oid(&root, (uint8_t *) "\x55\x1d\x11", 3, &field)) < 0) {
+  if (r < 0) {
     MG_ERROR(("failed to extract SAN"));
     return -1;
-  } else if (r == 0) {
-    return 0;   // No SAN
   }
+  if (!found) return 0;  // No SAN
   if (mg_der_parse(field.value, field.len, &field) < 0 || field.type != 0x30) {
     MG_ERROR(("SAN is not a constructed object"));  // RFC-5280 4.2.1.6
     return -1;
@@ -20218,7 +20234,7 @@ static int tls_bundle_find(struct tls_data *tls, struct mg_der_tlv *name,
   tgt = mg_str_n((const char *) v.value, v.len);
   for (i = 0; i < tls->ca_bundle_len; i++, p++) {
     struct mg_str subj;
-    if (mg_tls_parse_cert_der(p->buf, p->len, cert) < 0 ||
+    if (mg_tls_parse_cert_der(p->buf, p->len, cert, NULL) < 0 ||
         mg_der_find_oid(&cert->subj, (uint8_t *) "\x55\x04\x03", 3, &v) <= 0) {
       MG_ERROR(("failed to parse certificate #%u in bundle", i + 1));
       continue; // skip this certificate but don't halt the process
@@ -20281,7 +20297,7 @@ static int mg_tls_recv_cert(struct mg_connection *c, bool is_client) {
     memset(&ca, 0, sizeof(ca));
 
     if (tls->ca_der.len > 0) { // single cert or server
-      if (mg_tls_parse_cert_der(tls->ca_der.buf, tls->ca_der.len, &ca) < 0) {
+      if (mg_tls_parse_cert_der(tls->ca_der.buf, tls->ca_der.len, &ca, NULL) < 0) {
         mg_error(c, "failed to parse CA certificate");
         return -1;
       }
@@ -20290,6 +20306,7 @@ static int mg_tls_recv_cert(struct mg_connection *c, bool is_client) {
 
     while (p < endp) {
       struct mg_tls_cert *ci = &certs[certnum++];
+      struct mg_der_tlv opt;
       uint32_t certsz;
       uint16_t certext;
       uint8_t *cert = p + 3;
@@ -20310,7 +20327,7 @@ static int mg_tls_recv_cert(struct mg_connection *c, bool is_client) {
         return -1;
       }
 
-      if (mg_tls_parse_cert_der(cert, certsz, ci) < 0) {
+      if (mg_tls_parse_cert_der(cert, certsz, ci, &opt) < 0) {
         mg_error(c, "failed to parse certificate");
         return -1;
       }
@@ -20323,7 +20340,7 @@ static int mg_tls_recv_cert(struct mg_connection *c, bool is_client) {
           bool is_addr;
           int san;
           is_addr = mg_aton_(mg_str_s(tls->hostname), &addr);
-          san = mg_tls_verify_cert_san(cert, certsz, tls->hostname,
+          san = mg_tls_verify_cert_san(opt, tls->hostname,
                                        is_addr ? &addr : NULL);
           if (san < 0 ||  // RFC-6125 6.4.4 allow legacy fallback to CN
               (san == 0 &&
