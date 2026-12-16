@@ -2477,14 +2477,14 @@ void mg_mgr_poll(struct mg_mgr *mgr, int ms) {
                 c->is_connecting ? 'C' : 'c', c->is_tls_hs ? 'H' : 'h',
                 c->is_resolving ? 'R' : 'r', c->is_closing ? 'C' : 'c',
                 s->is_closing ? 'F' : 'f', mg_tls_pending(c), c->rtls.len));
-    if (!c->is_closing) {
-      // order is important, TLS conn close with > 1 record in buffer (below)
-      if (is_tls && (c->rtls.len > 0 || mg_tls_pending(c) > 0))
+    // order is important, TLS conn close with > 1 record in buffer (below)
+    if (is_tls && !s->is_closing && (c->rtls.len > 0 || mg_tls_pending(c) > 0))
       c->is_tls_hs ? mg_tls_handshake(c) : handle_tls_recv(c);
+    if (!c->is_closing) {
       if (can_write(c)) write_conn(c);
       if (is_tls && c->send.len == 0) flush = mg_tls_flush(c);
     }
-    if (flush == MG_IO_ERR) proto_error(c, false, "tx err"); // should RST but
+    if (flush == MG_IO_ERR) proto_error(c, false, "tx err");  // should RST but
     if (c->is_draining && c->send.len == 0 &&
         (c->is_udp ||
          (flush == 0 && s->txq.len == 0 && s->ttype != MIP_TTYPE_FIN)))
