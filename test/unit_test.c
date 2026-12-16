@@ -4079,6 +4079,9 @@ static void test_json(void) {
     json = mg_str("{\"a\":\"b\"}");
     ASSERT(mg_json_unescape(json, "$.a", to, sizeof(to)) == 1);
     ASSERT(strcmp(to, "b") == 0);
+    json = mg_str("{\"a\":\"x\\/y\"}");
+    ASSERT(mg_json_unescape(json, "$.a", to, sizeof(to)) == 3);
+    ASSERT(strcmp(to, "x/y") == 0);
   }
 
   {

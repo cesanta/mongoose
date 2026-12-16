@@ -4,7 +4,7 @@
 #include "util.h"
 
 static const char *escapeseq(int esc) {
-  return esc ? "\b\f\n\r\t\\\"" : "bfnrt\\\"";
+  return esc ? "\b\f\n\r\t\\\"/" : "bfnrt\\\"/";
 }
 
 static char json_esc(int c, int esc) {
