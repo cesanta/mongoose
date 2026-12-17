@@ -610,7 +610,6 @@ jobs:
               rp/pico-w
               rp/w5500-evb-pico
               rp/w55rp20-evb-pico
-              rp/pico-rndis
               ti/ek-tm4c1294xl-make-baremetal-builtin
               ti/ek-tm4c1294xl-make-freertos-builtin
           - group: stm32-1
@@ -771,21 +770,6 @@ jobs:
             sep=,
           done
           exit $failed
-
-  mqtt_dashboard_examples_arm:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        example:
-          - path: rp/pico-rndis-device
-    name: ${{ matrix.example.path }}
-    steps:
-      - uses: actions/checkout@v5
-        with: { fetch-depth: 2 }
-      - run: sudo apt -y update && sudo apt -y install gcc-arm-none-eabi
-      - run: make -C tutorials/${{ matrix.example.path }} build
-
 
 #  dual_examples:
 #    runs-on: ubuntu-latest

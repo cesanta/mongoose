@@ -120,7 +120,6 @@ Download and unzip the pre-generated project which is the closest to your MCU:
 - https://mongoose.ws/downloads/w5500-evb-pico-dashboard-full.zip
 - https://mongoose.ws/downloads/w55rp20-evb-pico-dashboard-full.zip
 - https://mongoose.ws/downloads/pico-w-dashboard-full.zip
-- https://mongoose.ws/downloads/pico-rndis-dashboard-full.zip
 
 ## Core API
 

@@ -270,7 +270,6 @@ jobs:
           - path: nxp/rt1020-evk-make-freertos-builtin
           - path: nxp/rt1060-evk-make-baremetal-builtin
           - path: nxp/rt1060-evk-make-freertos-builtin
-          - path: rp/pico-rndis
           - path: rp/pico-w
           - path: rp/w5500-evb-pico
           - path: stm32/nucleo-f429zi/minimal
@@ -324,31 +323,6 @@ jobs:
 #          fi
 #      - if: ${{ env.GO == 1 }}
 #        run: make -C examples/${{ matrix.example.path }} build
-
-  mqtt_dashboard_examples_arm:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        example:
-          - path: rp/pico-rndis
-    name: ${{ matrix.example.path }}
-    env:
-      GO: 0
-    steps:
-      - uses: actions/checkout@v3
-        with: { fetch-depth: 2 }
-      - run: |
-          if ./test/match_changed_files.sh '^src|examples/mqtt-dashboard/device|^examples/${{ matrix.example.path }}|^tutorials/${{ matrix.example.path }}'; then
-            echo GO=1 >> $GITHUB_ENV
-            sudo apt -y update && sudo apt -y install gcc-arm-none-eabi
-          fi
-      - if: ${{ env.GO == 1 }}
-        run: |
-          case "${{ matrix.example.path }}" in
-            rp/*|stm32/*) make -C tutorials/${{ matrix.example.path }} build ;;
-            *) make -C examples/${{ matrix.example.path }} build ;;
-          esac
 
 #  dual_examples:
 #    runs-on: ubuntu-latest
