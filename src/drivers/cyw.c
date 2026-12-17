@@ -225,7 +225,7 @@ static size_t mg_cyw_tx(unsigned int ifc, void *data, size_t len) {
   uint16_t txlen = (uint16_t) (len + sizeof(*hdr));
   memset(txdata, 0, sizeof(*hdr));
   memcpy((uint8_t *) txdata + sizeof(*hdr), data, len);
-  // TODO(): hdr->bdc.priority = map IP to TOS if supporting QoS/ToS
+  // TODO(): hdr->bdc.priority = dscp >> 3;  // RFC-9435 5.1.1
   hdr->bdc.flags = 2 << 4;          // BDC version 2
   hdr->bdc.flags2 = (uint8_t) ifc;  // 0 -> STA, 1 -> AP
   // hdr->bdc.data_offset = 0; // actually zeroed above

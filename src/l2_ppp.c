@@ -139,22 +139,24 @@ static uint8_t *l2_ppp_header(enum mg_l2proto proto, uint8_t *p) {
 
 uint8_t *mg_l2_ppp_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                           struct mg_l2addr *src, struct mg_l2addr *dst,
-                          uint8_t *frame) {
+                          uint8_t *frame, uint8_t dscp) {
   (void) ifp;
   (void) src;
   (void) dst;
+  (void) dscp;
   return l2_ppp_header(proto, hdlc_header(frame));
 }
 
 extern uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                                  struct mg_l2addr *src, struct mg_l2addr *dst,
-                                 uint8_t *frame);
+                                 uint8_t *frame, uint8_t dscp);
 
 static uint8_t *pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                              uint8_t code, uint16_t id, struct mg_l2addr *src,
-                             struct mg_l2addr *dst, uint8_t *frame) {
+                             struct mg_l2addr *dst, uint8_t *frame,
+                             uint8_t dscp) {
   struct pppoe *pppoe =
-      (struct pppoe *) mg_l2_eth_header(ifp, proto, src, dst, frame);
+      (struct pppoe *) mg_l2_eth_header(ifp, proto, src, dst, frame, dscp);
   pppoe->vertype = 0x11;
   pppoe->code = code;
   pppoe->id = id;
@@ -163,10 +165,10 @@ static uint8_t *pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
 
 uint8_t *mg_l2_pppoe_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                             struct mg_l2addr *src, struct mg_l2addr *dst,
-                            uint8_t *frame) {
+                            uint8_t *frame, uint8_t dscp) {
   (void) dst;
   return l2_ppp_header(proto, pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_SESS, 0,
-                                           s_id, src, dst, frame));
+                                           s_id, src, dst, frame, dscp));
 }
 
 size_t mg_l2_ppp_trailer(struct mg_tcpip_if *ifp, size_t len, uint8_t *cur) {
@@ -202,7 +204,8 @@ static uint8_t *ppp_tx_frame_header(struct mg_tcpip_if *ifp, uint16_t proto) {
     return ppp_header(proto, hdlc_header(l2p));
   return ppp_header(proto, pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_SESS, 0,
                                         s_id, (struct mg_l2addr *) ifp->mac,
-                                        (struct mg_l2addr *) ifp->gwmac, l2p));
+                                        (struct mg_l2addr *) ifp->gwmac, l2p,
+                                        0));
 }
 static size_t ppp_tx_frame_trailer(struct mg_tcpip_if *ifp, size_t len,
                                    uint8_t *cur) {
@@ -517,7 +520,7 @@ static size_t pppoe_tx_frame(struct mg_tcpip_if *ifp, uint8_t code, uint16_t id,
                              struct mg_l2addr *dst) {
   uint8_t *l2p = (uint8_t *) ifp->tx.buf;
   uint8_t *p = pppoe_header(ifp, MG_TCPIP_L2PROTO_PPPoE_DISC, code, id,
-                            (struct mg_l2addr *) ifp->mac, dst, l2p);
+                            (struct mg_l2addr *) ifp->mac, dst, l2p, 0);
   memmove(p, data, datasz);
   return mg_l2_driver_output(ifp, pppoe_trailer(ifp, datasz, p + datasz));
 }

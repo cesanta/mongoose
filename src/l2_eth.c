@@ -63,7 +63,7 @@ bool mg_l2_eth_poll(struct mg_tcpip_if *ifp, bool expired_1000ms) {
 
 uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
                           struct mg_l2addr *src, struct mg_l2addr *dst,
-                          uint8_t *frame) {
+                          uint8_t *frame, uint8_t dscp) {
   struct eth_data *d = &ifp->l2data.eth;
   struct eth *eth = (struct eth *) frame;
   uint8_t *hlp;
@@ -75,7 +75,8 @@ uint8_t *mg_l2_eth_header(struct mg_tcpip_if *ifp, enum mg_l2proto proto,
   } else {  // Add 802.1Q tag
     struct qtag *qtag = (struct qtag *) &eth->type;
     qtag->tpid = mg_htons(0x8100);
-    qtag->tci = mg_htons(d->vlan_id);  // PCP = default (best-effort)
+    qtag->tci = mg_htons((uint16_t) ((d->vlan_id & 0x1fff) |  // VID + DEI
+                                     (dscp >> 3) << 13));     // RFC-9435 5.1.1
     hlp += sizeof(*qtag);
     MG_STORE_BE16(qtag + 1, eth_types[(unsigned int) proto]);
   }

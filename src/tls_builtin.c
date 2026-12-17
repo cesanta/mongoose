@@ -317,7 +317,6 @@ static void mg_tls_derive_secret(const char *label, uint8_t *key, size_t keysz,
   size_t labelsz = strlen(label);
   uint8_t secret[32];
   uint8_t packed[256] = {0, (uint8_t) hashsz, (uint8_t) labelsz};
-  // TODO: assert lengths of label, key, data and hash
   if (labelsz > 0) memmove(packed + 3, label, labelsz);
   packed[3 + labelsz] = (uint8_t) datasz;
   if (datasz > 0) memmove(packed + labelsz + 4, data, datasz);
