@@ -55,6 +55,8 @@ struct mg_str mg_strdup(const struct mg_str s);
 //   caps=NULL when captures are not needed. The caps array size should be
 //   at least the number of wildcards in a pattern plus one. The last cap
 //   is initialised to an empty string.
+//   Matching backtracks only to the most recent * or #. Patterns that require
+//   extending an earlier wildcard after a later one fails may not match.
 //   Attention: the pattern must consume the whole str in order to match.
 bool mg_match(struct mg_str str, struct mg_str pattern, struct mg_str *caps);
 
