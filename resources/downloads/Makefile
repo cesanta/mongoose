@@ -1,7 +1,7 @@
 TOP ?= ../..
 ST_TARGETS = nucleo-f429zi  nucleo-h723zg nucleo-f756zg nucleo-h563zi portenta-h7 nucleo-n657x0-q nucleo-u5a5zj-q
 # ST_TARGETS = $(basename $(notdir $(wildcard $(TOP)/tutorials/stm32/*/cubemx/*.ioc)))
-RP_TARGETS = pico-w pico-rndis w5500-evb-pico w55rp20-evb-pico
+RP_TARGETS = pico-w w5500-evb-pico w55rp20-evb-pico
 PROJECTS = full
 TARGETS = desktop $(RP_TARGETS) $(ST_TARGETS)
 MX ?= /Applications/STMicroelectronics/STM32CubeMX.app/Contents/MacOs/STM32CubeMX
