@@ -2792,6 +2792,7 @@ void mg_http_bauth(struct mg_connection *, const char *user, const char *pass);
 
 // Extracts a named parameter from a header value string s.
 // E.g. for s="multipart/form-data; boundary=abc", v="boundary" returns "abc".
+// Escaped characters in quoted values are not unescaped.
 struct mg_str mg_http_get_header_var(struct mg_str s, struct mg_str v);
 
 // Iterates over parts of a multipart/form-data body.

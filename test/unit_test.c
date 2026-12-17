@@ -3944,6 +3944,10 @@ static void test_get_header_var(void) {
   struct mg_str empty = mg_str(""), bar = mg_str("bar"), baz = mg_str("baz");
   struct mg_str header = mg_str("Digest foo=\"bar\", blah,boo=baz, x=\"yy\"");
   struct mg_str bad_header = mg_str("Digest foo=\"bar");
+  struct mg_str quoted = mg_str("name=\"a; foo=bad\"; foo=bar");
+  struct mg_str escaped = mg_str("name=\"a\\\"; foo=bad\"; foo=bar");
+  struct mg_str escaped_value = mg_str("foo=\"a\\\"b\"");
+  struct mg_str escaped_expected = mg_str("a\\\"b");
   struct mg_str yy = mg_str("yy");
   // struct mg_str x = mg_http_get_header_var(header, mg_str("x"));
   // MG_INFO(("--> [%d] [%d]", (int) x.len, yy.len));
@@ -3958,6 +3962,14 @@ static void test_get_header_var(void) {
   ASSERT(mg_strcmp(bar, mg_http_get_header_var(header, mg_str("foo"))) == 0);
   ASSERT(mg_strcmp(baz, mg_http_get_header_var(header, mg_str("boo"))) == 0);
   ASSERT(mg_strcmp(yy, mg_http_get_header_var(header, mg_str("x"))) == 0);
+  ASSERT(mg_strcmp(bar, mg_http_get_header_var(
+      mg_str("xfoo=bad; foo=bar"), mg_str("foo"))) == 0);
+  ASSERT(mg_strcmp(bar, mg_http_get_header_var(quoted, mg_str("foo"))) == 0);
+  ASSERT(mg_strcmp(bar, mg_http_get_header_var(escaped, mg_str("foo"))) == 0);
+  ASSERT(mg_strcmp(escaped_expected,
+                   mg_http_get_header_var(escaped_value, mg_str("foo"))) == 0);
+  ASSERT(mg_strcmp(mg_str("x"), mg_http_get_header_var(
+      mg_str("foo=x"), mg_str("foo"))) == 0);
 }
 
 static void json_scan(struct mg_str json, int depth) {

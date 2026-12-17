@@ -944,25 +944,28 @@ void mg_http_creds(struct mg_http_message *hm, char *user, size_t userlen,
   }
 }
 
-static struct mg_str stripquotes(struct mg_str s) {
-  return s.len > 1 && s.buf[0] == '"' && s.buf[s.len - 1] == '"'
-             ? mg_str_n(s.buf + 1, s.len - 2)
-             : s;
-}
-
 struct mg_str mg_http_get_header_var(struct mg_str s, struct mg_str v) {
   size_t i;
-  for (i = 0; v.len > 0 && i + v.len + 2 < s.len; i++) {
-    if (s.buf[i + v.len] == '=' && memcmp(&s.buf[i], v.buf, v.len) == 0) {
+  bool quoted = false;
+  for (i = 0; v.len > 0 && i < s.len; i++) {
+    if (quoted && s.buf[i] == '\\' && i + 1 < s.len) {
+      i++;
+    } else if (s.buf[i] == '"') {
+      quoted = !quoted;
+    } else if (!quoted && v.len < s.len - i &&
+               (i == 0 || s.buf[i - 1] == ';' || s.buf[i - 1] == ',' ||
+                s.buf[i - 1] == ' ' || s.buf[i - 1] == '\t') &&
+               s.buf[i + v.len] == '=' &&
+               memcmp(&s.buf[i], v.buf, v.len) == 0) {
       const char *p = &s.buf[i + v.len + 1], *b = p, *x = &s.buf[s.len];
       int q = p < x && *p == '"' ? 1 : 0;
       while (p < x &&
-             (q ? p == b || *p != '"' : *p != ';' && *p != ' ' && *p != ','))
+             (q ? p == b || *p != '"' : *p != ';' && *p != ' ' && *p != ',')) {
+        if (q && *p == '\\' && p + 1 < x) p++;
         p++;
-      // MG_INFO(("[%.*s] [%.*s] [%.*s]", (int) s.len, s.buf, (int) v.len,
-      // v.buf, (int) (p - b), b));
-      return stripquotes(mg_str_n(b,
-        (size_t) (p - b + (q && p < x && *p == '"' ? 1 : 0))));
+      }
+      if (q && p < x) return mg_str_n(b + 1, (size_t) (p - b - 1));
+      return mg_str_n(b, (size_t) (p - b));
     }
   }
   return mg_str_n(NULL, 0);
