@@ -875,12 +875,16 @@ static void eh1(struct mg_connection *c, int ev, void *ev_data) {
              (int) hm->uri.len, hm->uri.buf, (int) hm->message.len));
     if (mg_match(hm->uri, mg_str("/foo/*"), NULL)) {
       mg_http_reply(c, 200, "", "uri: %.*s", hm->uri.len - 5, hm->uri.buf + 5);
-    } else if (mg_match(hm->uri, mg_str("/ws"), NULL)) {
+    } else if (mg_match(hm->uri, mg_str("/ws"), NULL) ||
+               mg_match(hm->uri, mg_str("/ws-close"), NULL) ||
+               mg_match(hm->uri, mg_str("/ws-unknown"), NULL)) {
       mg_ws_upgrade(c, hm, NULL);
     } else if (mg_match(hm->uri, mg_str("/body"), NULL)) {
       mg_http_reply(c, 200, "", "%.*s", (int) hm->body.len, hm->body.buf);
     } else if (mg_match(hm->uri, mg_str("/bar"), NULL)) {
       mg_http_reply(c, 404, "", "not found");
+    } else if (mg_match(hm->uri, mg_str("/ws-reject"), NULL)) {
+      mg_http_reply(c, 403, "", "%c%c", 0x81, 0);
     } else if (mg_match(hm->uri, mg_str("/no_reason"), NULL)) {
       mg_printf(c, "%s", "HTTP/1.0 200\r\nContent-Length: 2\r\n\r\nok");
     } else if (mg_match(hm->uri, mg_str("/badroot"), NULL)) {
@@ -924,8 +928,13 @@ static void eh1(struct mg_connection *c, int ev, void *ev_data) {
     }
   } else if (ev == MG_EV_WS_OPEN) {
     struct mg_http_message *hm = (struct mg_http_message *) ev_data;
-    ASSERT(mg_strcmp(hm->uri, mg_str("/ws")) == 0);
-    mg_ws_send(c, "opened", 6, WEBSOCKET_OP_BINARY);
+    if (mg_strcmp(hm->uri, mg_str("/ws")) == 0) {
+      mg_ws_send(c, "opened", 6, WEBSOCKET_OP_BINARY);
+    } else {
+      int op = mg_strcmp(hm->uri, mg_str("/ws-close")) == 0 ? WEBSOCKET_OP_CLOSE : 3;
+      mg_ws_send(c, "", 0, op);
+      mg_ws_send(c, "", 0, WEBSOCKET_OP_TEXT);
+    }
   } else if (ev == MG_EV_WS_MSG) {
     struct mg_ws_message *wm = (struct mg_ws_message *) ev_data;
     mg_ws_send(c, wm->data.buf, wm->data.len, WEBSOCKET_OP_BINARY);
@@ -1042,6 +1051,41 @@ static void wbad(struct mg_connection *c, int ev, void *ev_data) {
   (void) ev_data;
 }
 
+static void wreject(struct mg_connection *c, int ev, void *ev_data) {
+  int *p = (int *) c->fn_data;
+  if (ev == MG_EV_ERROR) {
+    int n = mg_http_get_request_len(c->recv.buf, c->recv.len);
+    ASSERT(n > 0 && c->recv.len >= (size_t) n + 2);
+    ASSERT(c->recv.buf[n] == 0x81 && c->recv.buf[n + 1] == 0);
+    *p |= 1;
+  }
+  if (ev == MG_EV_CLOSE) *p |= 2;
+  if (ev == MG_EV_WS_OPEN) *p |= 4;
+  if (ev == MG_EV_WS_MSG) *p |= 8;
+  if (ev == MG_EV_WS_CTL) *p |= 16;
+  (void) ev_data;
+}
+
+static void wstop(struct mg_connection *c, int ev, void *ev_data) {
+  int *p = (int *) c->fn_data;
+  if (ev == MG_EV_WS_CTL || ev == MG_EV_ERROR) {
+    int op = ev == MG_EV_WS_CTL ? WEBSOCKET_OP_CLOSE : 3;
+    ASSERT(c->recv.len >= 4);
+    ASSERT(c->recv.buf[0] == (uint8_t) (0x80 | op) && c->recv.buf[1] == 0);
+    ASSERT(c->recv.buf[2] == 0x81 && c->recv.buf[3] == 0);
+    if (ev == MG_EV_WS_CTL) {
+      ASSERT((((struct mg_ws_message *) ev_data)->flags & 15) == WEBSOCKET_OP_CLOSE);
+      *p |= 1;
+    } else {
+      ASSERT(strcmp((char *) ev_data, "unknown WS op 3") == 0);
+      c->is_closing = 0;
+      *p |= 2;
+    }
+  } else if (ev == MG_EV_WS_MSG) {
+    *p |= 4;
+  }
+}
+
 static void wpipeline(struct mg_connection *c, int ev, void *ev_data) {
   if (ev == MG_EV_CONNECT) {
     mg_printf(c, "%s", "GET /ws HTTP/1.1\r\n"
@@ -1097,6 +1141,27 @@ static void test_ws(void) {
 
   // Test that non-WS requests fail
   ASSERT(fetch(&mgr, buf, url, "GET /ws HTTP/1.0\r\n\n") == 426);
+
+  // Test that a rejected client handshake closes without opening a WebSocket
+  // and does not parse the HTTP response as WS
+  done = 0;
+  ASSERT(mg_ws_connect(&mgr, "ws://LOCALHOST:12343/ws-reject", wreject, &done,
+                       NULL) != NULL);
+  for (i = 0; i < 30 && (done & 2) == 0; i++) mg_mgr_poll(&mgr, 1);
+  ASSERT(done == 3);
+
+  // Do not process frames following CLOSE or an unknown opcode
+  done = 0;
+  ASSERT(mg_ws_connect(&mgr, "ws://LOCALHOST:12343/ws-close", wstop, &done,
+                       NULL) != NULL);
+  for (i = 0; i < 30; i++) mg_mgr_poll(&mgr, 1);
+  ASSERT(done == 1);
+
+  done = 0;
+  ASSERT(mg_ws_connect(&mgr, "ws://LOCALHOST:12343/ws-unknown", wstop, &done,
+                       NULL) != NULL);
+  for (i = 0; i < 30; i++) mg_mgr_poll(&mgr, 1);
+  ASSERT(done == 2);
 
   // Test large WS frames, over 64k
   done = 0;
