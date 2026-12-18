@@ -877,6 +877,7 @@ static void eh1(struct mg_connection *c, int ev, void *ev_data) {
       mg_http_reply(c, 200, "", "uri: %.*s", hm->uri.len - 5, hm->uri.buf + 5);
     } else if (mg_match(hm->uri, mg_str("/ws"), NULL) ||
                mg_match(hm->uri, mg_str("/ws-close"), NULL) ||
+               mg_match(hm->uri, mg_str("/ws-mask"), NULL) ||
                mg_match(hm->uri, mg_str("/ws-unknown"), NULL)) {
       mg_ws_upgrade(c, hm, NULL);
     } else if (mg_match(hm->uri, mg_str("/body"), NULL)) {
@@ -930,6 +931,8 @@ static void eh1(struct mg_connection *c, int ev, void *ev_data) {
     struct mg_http_message *hm = (struct mg_http_message *) ev_data;
     if (mg_strcmp(hm->uri, mg_str("/ws")) == 0) {
       mg_ws_send(c, "opened", 6, WEBSOCKET_OP_BINARY);
+    } else if (mg_strcmp(hm->uri, mg_str("/ws-mask")) == 0) {
+      mg_send(c, "\x81\x80\0\0\0\0", 6);
     } else {
       int op = mg_strcmp(hm->uri, mg_str("/ws-close")) == 0 ? WEBSOCKET_OP_CLOSE : 3;
       mg_ws_send(c, "", 0, op);
@@ -1047,6 +1050,22 @@ static void wbad(struct mg_connection *c, int ev, void *ev_data) {
     mg_ws_send(c, "ABC", 3, WEBSOCKET_OP_CONTINUE);
   } else if (ev == MG_EV_CLOSE) {
     *(int *) c->fn_data = 1;
+  }
+  (void) ev_data;
+}
+
+static void wframe(struct mg_connection *c, int ev, void *ev_data) {
+  int *flag = (int *) c->fn_data;
+  if (ev == MG_EV_WS_OPEN && *flag != 0x100) {
+    size_t ofs = c->send.len;
+    mg_ws_send(c, "", 0, WEBSOCKET_OP_TEXT);
+    if (*flag == 0x80) {
+      c->send.buf[ofs + 1] &= 0x7f;  // Remove mask bit
+    } else {
+      c->send.buf[ofs] |= (uint8_t) *flag;  // Set reserved bit
+    }
+  } else if (ev == MG_EV_CLOSE) {
+    *flag = 0;
   }
   (void) ev_data;
 }
@@ -1173,6 +1192,25 @@ static void test_ws(void) {
   mg_ws_connect(&mgr, url, wbad, &done, NULL);
   for (i = 0; i < 30 && done == 0; i++) mg_mgr_poll(&mgr, 1);
   ASSERT(done == 1);
+
+  { // close on improper masking and reserved flags
+    int flags[] = {0x10, 0x20, 0x40, 0x80};
+    size_t n;
+    for (n = 0; n < sizeof(flags) / sizeof(flags[0]); n++) {
+      int flag = flags[n];
+      ASSERT(mg_ws_connect(&mgr, url, wframe, &flag, NULL) != NULL);
+      for (i = 0; i < 30 && flag != 0; i++) mg_mgr_poll(&mgr, 1);
+      ASSERT(flag == 0);
+    }
+  }
+
+  { // close on improper masking from server
+    int flag = 0x100;
+    ASSERT(mg_ws_connect(&mgr, "ws://LOCALHOST:12343/ws-mask", wframe, &flag,
+                         NULL) != NULL);
+    for (i = 0; i < 30 && flag != 0; i++) mg_mgr_poll(&mgr, 1);
+    ASSERT(flag == 0);
+  }
 
   done = 0;
   ASSERT(mg_connect(&mgr, "tcp://LOCALHOST:12343", wpipeline, &done) != NULL);
