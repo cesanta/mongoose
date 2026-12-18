@@ -87,7 +87,7 @@ static size_t ws_process(uint8_t *buf, size_t len, struct ws_msg *msg,
       msg->header_len = 10 + mask_len;
     }
   }
-  if (msg->header_len + msg->data_len > len) return 0;
+  if (msg->header_len == 0 || msg->header_len + msg->data_len > len) return 0;
   if (mask_len > 0) {
     uint8_t *p = buf + msg->header_len, *m = p - mask_len;
     for (i = 0; i < msg->data_len; i++) p[i] ^= m[i & 3];
