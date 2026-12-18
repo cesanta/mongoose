@@ -30688,9 +30688,10 @@ static void mg_ws_cb(struct mg_connection *c, int ev, void *ev_data) {
       struct mg_ws_message m;
       size_t len;
       uint8_t final, op;
-      if (msk == (bool) c->is_client) {
-        mg_error(c, c->is_client ? "masked WS server frame"
-                                 : "unmasked WS client frame");
+      if (msk == (bool) c->is_client || (msg.flags & 0x70)) {
+        mg_error(c, (msg.flags & 0x70) ? "invalid WS reserved bits"
+                    : c->is_client     ? "masked WS server frame"
+                                       : "unmasked WS client frame");
         return;
       }
       m.data.buf = s, m.data.len = msg.data_len, m.flags = msg.flags;
