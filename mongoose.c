@@ -16399,7 +16399,7 @@ static void read_conn(struct mg_connection *c) {
   if (c->is_tls) {
     size_t rtls = c->rtls.len, pending = mg_tls_pending(c);
     long m = MG_IO_WAIT;
-    if (c->rtls.len < 18437) {  // allow largest TLS 1.2 RFC-5246 6.2.3 (> 1.3)
+    if (rtls < 18437) {  // allow largest TLS record (1.2 RFC-5246 6.2.3 > 1.3)
       if (!ioalloc(c, &c->rtls)) return;
       n = recv_raw(c, (char *) &c->rtls.buf[c->rtls.len],
                    c->rtls.size - c->rtls.len);
@@ -16414,9 +16414,11 @@ static void read_conn(struct mg_connection *c) {
       m = mg_tls_recv(c, &c->recv.buf[c->recv.len], c->recv.size - c->recv.len);
     }
     if (n == MG_IO_ERR &&
-        (m == MG_IO_ERR || (c->rtls.len == 0 && mg_tls_pending(c) == 0) ||
-         (c->is_tls_hs && c->rtls.len == rtls &&
-          mg_tls_pending(c) == pending))) {
+        (m == MG_IO_ERR || (c->rtls.len == 0 && mg_tls_pending(c) == 0)
+#if MG_TLS == MG_TLS_BUILTIN
+         || (c->rtls.len == rtls && mg_tls_pending(c) == pending)
+#endif
+             )) {
       // Close only when we have fully drained both rtls and TLS buffers
       c->is_closing = 1;         // or there's nothing we can do about it.
       if (m < 0) m = MG_IO_ERR;  // but return last record data, see #3104
@@ -23264,6 +23266,7 @@ static long mg_bio_ctrl(BIO *b, int cmd, long larg, void *pargs) {
 
 static int mg_bio_read(BIO *bio, char *buf, int len) {
   struct mg_connection *c = (struct mg_connection *) BIO_get_data(bio);
+  BIO_clear_retry_flags(bio);
   long res = mg_io_recv(c, buf, (size_t) len);
   // MG_DEBUG(("%p %d %ld", buf, len, res));
   len = res > 0 ? (int) res : -1;
@@ -23273,6 +23276,7 @@ static int mg_bio_read(BIO *bio, char *buf, int len) {
 
 static int mg_bio_write(BIO *bio, const char *buf, int len) {
   struct mg_connection *c = (struct mg_connection *) BIO_get_data(bio);
+  BIO_clear_retry_flags(bio);
   long res = mg_io_send(c, buf, (size_t) len);
   // MG_DEBUG(("%p %d %ld", buf, len, res));
   len = res > 0 ? (int) res : -1;

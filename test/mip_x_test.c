@@ -504,10 +504,33 @@ static void test_http_server(struct mg_mgr *mgr) {
 #endif
 }
 
+#if MG_TLS && defined(__linux__) && MG_TLS != MG_TLS_MBED && \
+    MG_TLS != MG_TLS_WOLFSSL
+struct trunc_data {
+  size_t received;
+  bool closed;
+};
+
+static void trunc_cb(struct mg_connection *c, int ev, void *ev_data) {
+  struct trunc_data *data = (struct trunc_data *) c->fn_data;
+  if (ev == MG_EV_CONNECT) {
+    struct mg_tls_opts opts;
+    memset(&opts, 0, sizeof(opts));
+    opts.name = mg_str("localhost");
+    opts.ca = mg_unpacked("/certs/ca.crt");
+    mg_tls_init(c, &opts);
+    mg_printf(c, "GET /thefi HTTP/1.0\r\n\r\n");
+  } else if (ev == MG_EV_READ) {
+    data->received += (size_t) *(long *) ev_data;
+  } else if (ev == MG_EV_CLOSE) {
+    data->closed = true;
+  }
+}
+#endif
+
 static void test_tls(struct mg_mgr *mgr) {
 #if MG_TLS
   char buf[FETCH_BUF_SIZE];  // make sure it can hold Makefile
-  char url[256];
   mg_mem_files = mg_packed_files;  // Use generated packed filesystem
   struct mg_str data = mg_unpacked("/Makefile");
   if (host_ip == NULL) {
@@ -516,23 +539,49 @@ static void test_tls(struct mg_mgr *mgr) {
   }
   printf("HOST_IP: %s\n", host_ip);
   printf("NO SIMPLE TLS TEST, no known way to connect to ourselves and no server in HOST_IP\n");
-#if MG_TLS == MG_TLS_BUILTIN && defined(__linux__) && \
-    MG_ENABLE_CHACHA20  // skip for non-CHACHA tests
-  if (access("./multirec_server", X_OK) == 0) {
-    // Fire a current Mongoose server with small TLS records.
-    ASSERT(system("./multirec_server -d . -l https://0.0.0.0:8443 >/dev/null 2>&1 &") == 0);
+#if defined(__linux__) && (MG_TLS == MG_TLS_MBED || MG_TLS == MG_TLS_WOLFSSL)
+  // Mbed TLS versions without TLS 1.3 are skipped; current TLS 1.3-capable
+  // versions report handshake success but no application data. wolfSSL
+  // rejects the helper's legacy session-ID echo. Investigate separately.
+  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, backend interoperability\n");
+  (void) cmpbody("", "");
+  (void) mgr;
+  (void) buf;
+  (void) data;
+#elif defined(__linux__)
+  char url[256];
+  if (access("./tlshelper_server", X_OK) == 0) { // Fire a Mongoose TLS server
+    // The server returns small TLS records in a single TCP segment and closes
+    ASSERT(system("./tlshelper_server -d . -l https://0.0.0.0:8443 &") == 0);
     sleep(1);
     mg_snprintf(url, sizeof(url), "https://%s:8443", host_ip);
     // fetch() needs to loop enough times in order to process all TLS records;
     // otherwise it will end with 200 and shorter file contents
     ASSERT(fetch(mgr, buf, url, "GET /thefile HTTP/1.0\n\n") == 200);
     ASSERT(cmpbody(buf, data.buf) == 0);
-    ASSERT(system("killall multirec_server") == 0);
+    // The server now closes with a truncated TLS record.
+    {
+      struct trunc_data td = {0, false};
+      struct mg_connection *c = mg_connect(mgr, url, trunc_cb, &td);
+      int i;
+      ASSERT(c != NULL);
+      for (i = 0; i < POLL_LIMIT(500) && !td.closed; i++) {
+        mg_mgr_poll(mgr, 0);
+        usleep(5000);
+      }
+      if (!td.closed) {
+        ((struct connstate *) (c + 1))->is_closing = 1;
+        mg_mgr_poll(mgr, 0);
+        ASSERT(false);
+      }
+      ASSERT(td.received > 0);
+    }
+    ASSERT(system("killall tlshelper_server") == 0);
   } else {
-    printf("SKIPPED TLS MULTIPLE RECORDS TEST, multirec_server NOT PRESENT\n");
+    printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, tlshelper_server NOT PRESENT\n");
   }
 #else
-  printf("SKIPPED TLS MULTIPLE RECORDS TEST, not a known TLS 1.3 stack\n");
+  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, not a known TLS 1.3 stack\n");
   (void) cmpbody("", "");
   (void) mgr;
   (void) buf;
