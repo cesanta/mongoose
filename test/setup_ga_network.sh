@@ -41,7 +41,7 @@ echo
 
 echo "Network configuration script: TAP"
 echo "Create $TAP attached to $BRIDGE"
-sudo ip tuntap add dev $TAP mode tap	# Create tuntap
+sudo ip tuntap add dev "$TAP" mode tap user "$(id -u)"	# Create TAP owned by runner
 sudo ip link set $TAP master $BRIDGE	# Link tap-bridge
 sudo ip link set $TAP up
 echo

@@ -84,21 +84,23 @@ int main(void) {
 #endif
   int fd = open(tuntap_device, O_RDWR);
   struct ifreq ifr;
+  if (fd < 0) {
+    MG_ERROR(("Failed to open TAP device: %s: %d", tuntap_device, errno));
+    return EXIT_FAILURE;
+  }
   memset(&ifr, 0, sizeof(ifr));
   strncpy(ifr.ifr_name, iface, IFNAMSIZ);
 #ifndef __OpenBSD__
   ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
   if (ioctl(fd, TUNSETIFF, (void *) &ifr) < 0) {
-    MG_ERROR(("Failed to setup TAP interface: %s", ifr.ifr_name));
-    ABORT();  // return EXIT_FAILURE;
-  }
 #else
   ifr.ifr_flags = (short) (IFF_UP | IFF_BROADCAST | IFF_MULTICAST);
   if (ioctl(fd, TUNSIFMODE, (void *) &ifr) < 0) {
-    MG_ERROR(("Failed to setup TAP interface: %s", ifr.ifr_name));
-    ABORT();  // return EXIT_FAILURE;
-  }
 #endif
+    MG_ERROR(("Failed to setup TAP interface: %s: %d", ifr.ifr_name, errno));
+    close(fd);
+    return EXIT_FAILURE;
+  }
   fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);  // Non-blocking mode
 
   MG_INFO(("Opened TAP interface: %s", iface));
