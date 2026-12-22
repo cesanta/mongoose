@@ -260,10 +260,10 @@ clean: clean_tutorials clean_tutorials_embedded
 
 # MIP (net_builtin + L2 + driver) TESTS
 
-multirec_server: multirec_server.c mongoose.c mongoose.h
+tlshelper_server: tlshelper_server.c mongoose.c mongoose.h
 ifneq "$(SSL)" ""
 ifeq "$(MULTIREC)" ""
-	$(CC) multirec_server.c mongoose.c $(filter-out -DMG_TLS=%,$(CFLAGS)) \
+	gcc tlshelper_server.c $(filter-out -DMG_TLS=%,$(CFLAGS)) \
 	  -DMG_TLS=MG_TLS_BUILTIN -DMG_TLS_RECORD_SIZE=256 $(LDFLAGS) -o $@
 endif
 endif
@@ -292,7 +292,7 @@ atcmd_test: atcmd_test.c mongoose.c mongoose.h Makefile
 	$(CC) atcmd_test.c $(CFLAGS) $(LDFLAGS) -o $@
 	ASAN_OPTIONS=$(ASAN_OPTIONS) $(RUN) ./$@
 
-mip_tap_test: mip_x_test.c mip_tap_test.c mongoose.c mongoose.h packed_fs.c Makefile multirec_server
+mip_tap_test: mip_x_test.c mip_tap_test.c mongoose.c mongoose.h packed_fs.c Makefile tlshelper_server
 	$(CC) mip_tap_test.c packed_fs.c $(CFLAGS) $(LDFLAGS) -o $@
 	ASAN_OPTIONS=$(ASAN_OPTIONS) $(RUN) ./$@
 
@@ -305,7 +305,7 @@ port_tap_bridge: port_tap_bridge.c
 	cc port_tap_bridge.c -o $@
 
 # requires port_tap_bridge to be running
-mip_port_test: mip_x_test.c mip_port_test.c mongoose.c mongoose.h packed_fs.c Makefile multirec_server
+mip_port_test: mip_x_test.c mip_port_test.c mongoose.c mongoose.h packed_fs.c Makefile tlshelper_server
 	$(CC) mip_port_test.c packed_fs.c $(CFLAGS) $(LDFLAGS) -o $@
 	ASAN_OPTIONS=$(ASAN_OPTIONS) $(RUN) ./$@
 

@@ -104,6 +104,7 @@ static long mg_bio_ctrl(BIO *b, int cmd, long larg, void *pargs) {
 
 static int mg_bio_read(BIO *bio, char *buf, int len) {
   struct mg_connection *c = (struct mg_connection *) BIO_get_data(bio);
+  BIO_clear_retry_flags(bio);
   long res = mg_io_recv(c, buf, (size_t) len);
   // MG_DEBUG(("%p %d %ld", buf, len, res));
   len = res > 0 ? (int) res : -1;
@@ -113,6 +114,7 @@ static int mg_bio_read(BIO *bio, char *buf, int len) {
 
 static int mg_bio_write(BIO *bio, const char *buf, int len) {
   struct mg_connection *c = (struct mg_connection *) BIO_get_data(bio);
+  BIO_clear_retry_flags(bio);
   long res = mg_io_send(c, buf, (size_t) len);
   // MG_DEBUG(("%p %d %ld", buf, len, res));
   len = res > 0 ? (int) res : -1;

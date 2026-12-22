@@ -1687,6 +1687,30 @@ static void test_http_404(void) {
   ASSERT(mgr.conns == NULL);
 }
 
+#if MG_TLS && defined(__linux__) && MG_TLS != MG_TLS_MBED && \
+    MG_TLS != MG_TLS_WOLFSSL
+struct trunc_data {
+  size_t received;
+  bool closed;
+};
+
+static void trunc_cb(struct mg_connection *c, int ev, void *ev_data) {
+  struct trunc_data *data = (struct trunc_data *) c->fn_data;
+  if (ev == MG_EV_CONNECT) {
+    struct mg_tls_opts opts;
+    memset(&opts, 0, sizeof(opts));
+    opts.name = mg_str("localhost");
+    opts.ca = mg_unpacked("/certs/ca.crt");
+    mg_tls_init(c, &opts);
+    mg_printf(c, "GET /thefi HTTP/1.0\r\n\r\n");
+  } else if (ev == MG_EV_READ) {
+    data->received += (size_t) *(long *) ev_data;
+  } else if (ev == MG_EV_CLOSE) {
+    data->closed = true;
+  }
+}
+#endif
+
 static void test_tls(void) {
 #if MG_TLS
   struct mg_mgr mgr;
@@ -1728,6 +1752,42 @@ static void test_tls(void) {
                bd.len, bd.buf) == 200);
   ASSERT(cmpbody(buf, bd.buf) == 0);
   s_fetch_polls = 100;
+
+#if defined(__linux__)
+#if MG_TLS == MG_TLS_MBED || MG_TLS == MG_TLS_WOLFSSL
+  // Mbed TLS versions without TLS 1.3 are skipped; current TLS 1.3-capable
+  // versions report handshake success but no application data. wolfSSL
+  // rejects the helper's legacy session-ID echo. Investigate separately.
+  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, backend interoperability\n");
+#else
+  if (access("./tlshelper_server", X_OK) == 0) {
+    struct mg_str multirec = mg_unpacked("/Makefile");
+    const char *helper_url = "https://localhost:8443";
+    ASSERT(system("./tlshelper_server -d . -l https://0.0.0.0:8443 &") == 0);
+    sleep(1);
+    // Verify all buffered TLS records are delivered after transport closure.
+    ASSERT(fetch(&mgr, buf, helper_url, "GET /thefile HTTP/1.0\n\n") == 200);
+    ASSERT(multirec.buf != NULL && cmpbody(buf, multirec.buf) == 0);
+    // Verify a truncated record closes the connection without hanging.
+    {
+      struct trunc_data td = {0, false};
+      struct mg_connection *tc = mg_connect(&mgr, helper_url, trunc_cb, &td);
+      int i;
+      ASSERT(tc != NULL);
+      for (i = 0; i < 5000 && !td.closed; i++) mg_mgr_poll(&mgr, 1);
+      if (!td.closed) {
+        tc->is_closing = 1;
+        mg_mgr_poll(&mgr, 0);
+        ASSERT(false);
+      }
+      ASSERT(td.received > 0);
+    }
+    ASSERT(system("killall tlshelper_server") == 0);
+  } else {
+    printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, tlshelper_server NOT PRESENT\n");
+  }
+#endif
+#endif
 
   // Repeat the simplest test with two-way authentication
   opts.ca = mg_unpacked("/certs/ca.crt");  // configure the server for two-way

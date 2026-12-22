@@ -79,6 +79,7 @@ int main(void) {
 
 	struct port_driver_data pdd;
   pdd.sockfd = socket(AF_INET, SOCK_DGRAM, 0); 
+  fcntl(pdd.sockfd, F_SETFL, O_NONBLOCK);
 	pdd.port_addr.sin_family = AF_INET;
 	pdd.port_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	pdd.port_addr.sin_port = htons(port);
