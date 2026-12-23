@@ -299,7 +299,16 @@ static long recv_raw(struct mg_connection *c, void *buf, size_t len) {
     union usa usa;
     socklen_t slen = sizeof(usa);
     n = recvfrom(FD(c), (char *) buf, len, 0, &usa.sa, &slen);
-    if (n > 0) tomgaddr(&usa, &c->rem, usa.sa.sa_family == AF_INET6);
+    if (n >= 0 && (c == c->mgr->dns4.c || c == c->mgr->dns6.c)) {
+      struct mg_addr rem;  // validate this comes from our DNS peer
+      if (n == 0) return MG_IO_WAIT;  // empty UDP is not DNS traffic
+      tomgaddr(&usa, &rem, usa.sa.sa_family == AF_INET6);
+      if (rem.is_ip6 != c->rem.is_ip6 || rem.port != c->rem.port ||
+          memcmp(rem.addr.ip, c->rem.addr.ip, rem.is_ip6 ? 16 : 4) != 0)
+        return MG_IO_WAIT;
+    } else if (n > 0) {
+      tomgaddr(&usa, &c->rem, usa.sa.sa_family == AF_INET6);
+    }
   } else {
     n = recv(FD(c), (char *) buf, len, MSG_NONBLOCKING);
   }
