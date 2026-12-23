@@ -4125,11 +4125,14 @@ struct mg_field {
   size_t value_size;  // sizeof(*value) for type checking; 0 makes it read-only
 };
 
-// Operation passed to a struct mg_field_set read/write/delete/add callback.
+// Operation mg_dash_op passed to a struct mg_field_set callback
 // MG_DASH_ADD: fields hold the values of a new element to append; *index is
 // not set. Return true to accept and persist it, false to reject (e.g. a cap
 // was reached)
-enum mg_dash_op { MG_DASH_READ, MG_DASH_WRITE, MG_DASH_DELETE, MG_DASH_ADD };
+// MG_DASH_OTA: the client can name any registered field set in the Mongoose-OTA
+// header. Returning true from the selected callback allows the user to update
+// the device firmware. Every callback should return false for unknown operations.
+enum mg_dash_op { MG_DASH_READ, MG_DASH_WRITE, MG_DASH_DELETE, MG_DASH_ADD, MG_DASH_OTA };
 
 struct mg_dash;
 
@@ -4148,7 +4151,7 @@ struct mg_field_set {
   const char *name;         // Set name, used as a JSON key
   struct mg_field *fields;  // Zero-terminated array of fields
   bool (*fn)(enum mg_dash_op op,
-             struct mg_dash_user *u);  // Read/write/delete/add callback
+             struct mg_dash_user *u);  // Field-set operation callback
   int *index;  // Non-NULL: array set. *index is set before fn(READ) call;
                // fn sets *index = -1 to signal end of iteration.
                // Size query: framework sets *index = -1 before fn(READ); fn

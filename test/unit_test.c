@@ -5166,7 +5166,7 @@ static bool set1_fn(enum mg_dash_op op, struct mg_dash_user *u) {
     mg_snprintf(three, sizeof(three), "t: %d", one);
     return true;
   }
-  return u->level >= 7;
+  return (op == MG_DASH_WRITE || op == MG_DASH_OTA) && u->level >= 7;
 }
 static bool set2_fn(enum mg_dash_op op, struct mg_dash_user *u) {
   (void) u; return op == MG_DASH_READ;
@@ -5429,13 +5429,22 @@ static void test_dash(void) {
   ASSERT(fetch(&mgr, buf, url,
                "POST /api/ota HTTP/1.0\nContent-Length: 1\n\nx") == 403);
   ASSERT(fetch(&mgr, buf, url,
+               "POST /api/ota HTTP/1.0\nContent-Length: 1\n"
+               "Authorization: Basic YWRtaW46YWRtaW4=\n\nx") == 403);
+  ASSERT(fetch(&mgr, buf, url,
+               "POST /api/ota HTTP/1.0\nContent-Length: 1\n"
+               "Mongoose-OTA: set1\n"
+               "Authorization: Basic dXNlcjp1c2Vy\n\nx") == 403);
+  ASSERT(fetch(&mgr, buf, url,
                "GET /api/ota HTTP/1.0\nContent-Length: 0\n"
+               "Mongoose-OTA: set1\n"
                "Authorization: Basic YWRtaW46YWRtaW4=\n\n") == 405);
   ASSERT(fetch(&mgr, buf, url,
                "POST /ota HTTP/1.0\nContent-Length: 1\n"
                "Authorization: Basic YWRtaW46YWRtaW4=\n\nx") == 404);
   ASSERT(fetch(&mgr, buf, url,
                "POST /api/ota HTTP/1.0\nContent-Length: 1\n"
+               "Mongoose-OTA: set1\n"
                "Authorization: Basic YWRtaW46YWRtaW4=\n\nx") == 200);
   ASSERT(cmpbody(buf, "1 ok\n") == 0);
 
