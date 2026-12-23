@@ -605,8 +605,16 @@ static struct mg_connection *getpeer(struct mg_mgr *mgr, struct pkt *pkt,
     }
 #endif
     if (c->is_udp && pkt->udp && c->loc.port == pkt->udp->dport &&
-        !(c->loc.is_ip6 ^ (pkt->ip6 != NULL)))  // IP or IPv6 to same dest
+        !(c->loc.is_ip6 ^ (pkt->ip6 != NULL))) {  // IP or IPv6 to same dest
+      if (c != mgr->dns4.c && c != mgr->dns6.c) break;  // DNS ? No
+      if (c->rem.port != pkt->udp->sport) continue;  // Yes, verify src/port
+#if MG_ENABLE_IPV6
+      if (c->loc.is_ip6 && MG_IP6MATCH(c->rem.addr.ip6, pkt->ip6->src)) break;
+      if (c->loc.is_ip6) continue;  // Discard
+#endif
+      if (c->rem.addr.ip4 != pkt->ip->src) continue;  // Discard
       break;
+    }
     if (!c->is_udp && pkt->tcp && c->loc.port == pkt->tcp->dport &&
         ((lsn && c->is_listening && !(c->loc.is_ip6 ^ (pkt->ip6 != NULL))) ||
          (!lsn && !c->is_listening && c->rem.port == pkt->tcp->sport &&
@@ -1814,8 +1822,9 @@ static void rx_tcp(struct mg_tcpip_if *ifp, struct pkt *pkt) {
     mg_call(c, MG_EV_CONNECT, NULL);  // Let user know
     if (c->is_tls_hs) mg_tls_handshake(c);
     if (!c->is_tls_hs) c->is_tls = 0;  // user did not call mg_tls_init()
-  } else if (c != NULL && c->is_connecting && pkt->tcp->flags != TH_ACK) {
-    proto_error(c, false, "connection refused");
+  } else if (c != NULL && c->is_connecting) {
+    if (pkt->tcp->flags == (TH_RST | TH_ACK))  // ignore everything else
+      proto_error(c, false, "connection refused");
   } else if (c != NULL && pkt->tcp->flags & TH_RST) {
     uint32_t seqno = mg_ntohl(pkt->tcp->seq);
     if (seqno >= s->ack && seqno < (s->ack + MG_TCPIP_WIN))  // RFC-9293 3.5.3

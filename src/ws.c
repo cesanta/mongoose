@@ -149,16 +149,13 @@ static bool mg_ws_client_handshake(struct mg_connection *c) {
   if (n < 0) {
     mg_error(c, "not http");  // Some just, not an HTTP request
   } else if (n > 0) {
-    if (n < 15 || memcmp(c->recv.buf + 9, "101", 3) != 0) {
+    struct mg_http_message hm;
+    if (n < 15 || memcmp(c->recv.buf + 9, "101", 3) != 0 ||
+        mg_http_parse((char *) c->recv.buf, c->recv.len, &hm) <= 0) {
       mg_error(c, "ws handshake error");
     } else {
-      struct mg_http_message hm;
-      if (mg_http_parse((char *) c->recv.buf, c->recv.len, &hm)) {
-        c->is_websocket = 1;
-        mg_call(c, MG_EV_WS_OPEN, &hm);
-      } else {
-        mg_error(c, "ws handshake error");
-      }
+      c->is_websocket = 1;
+      mg_call(c, MG_EV_WS_OPEN, &hm);
     }
     mg_iobuf_del(&c->recv, 0, (size_t) n);
   } else {
