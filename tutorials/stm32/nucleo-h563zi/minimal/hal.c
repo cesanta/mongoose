@@ -3,6 +3,8 @@
 
 #include "hal.h"
 
+#include <malloc.h>
+
 // Added to minimise the bin size: avoid pulling printf and friends
 void __assert_func(const char *s, int line, const char *fn, const char *expr) {
   (void) s, (void) line, (void) fn, (void) expr;
@@ -45,13 +47,16 @@ __attribute__((weak)) int _fstat(int fd, struct stat *st) {
 extern unsigned char _end[];  // End of data section, start of heap. See link.ld
 static unsigned char *s_current_heap_end = _end;
 
+// Bytes currently allocated by malloc, goes down on free()
 size_t hal_ram_used(void) {
-  return (size_t) (s_current_heap_end - _end);
+  return (size_t) mallinfo().uordblks;
 }
 
+// Bytes free: unused space inside the heap plus space between heap and stack
 size_t hal_ram_free(void) {
   unsigned char endofstack;
-  return (size_t) (&endofstack - s_current_heap_end);
+  return (size_t) mallinfo().fordblks +
+         (size_t) (&endofstack - s_current_heap_end);
 }
 
 void *_sbrk(int incr) {

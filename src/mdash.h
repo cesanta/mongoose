@@ -16,6 +16,10 @@
 #define MG_ENABLE_MDASH 0
 #endif
 
+// Connection to mDash, NULL if there is none. It is set before the WebSocket
+// handshake is done, so check mg_mdash_conn->is_websocket before sending
+extern struct mg_connection *mg_mdash_conn;
+
 void mg_mdash_init(struct mg_mgr *);
 void mg_mdash_poll(struct mg_mgr *);
 void mg_mdash_free(struct mg_mgr *);

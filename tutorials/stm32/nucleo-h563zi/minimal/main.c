@@ -22,9 +22,22 @@ static void log_fn(char ch, void *param) {
 }
 
 static void blink_task(void) {
-  static uint64_t blink_timer = 0;
-  if (hal_timer_expired(&blink_timer, 500, hal_get_tick())) {
+  static uint64_t timer = 0;
+  if (hal_timer_expired(&timer, 500, hal_get_tick())) {
     hal_gpio_toggle(LED_1);
+  }
+}
+
+// Report used RAM to the "ram_used" mDash stream, if connected to mDash
+static void report_task(void) {
+  static uint64_t timer = 0;
+  if (hal_timer_expired(&timer, 1000, hal_get_tick()) &&
+      mg_mdash_conn != NULL && mg_mdash_conn->is_websocket) {
+    mg_ws_printf(mg_mdash_conn, WEBSOCKET_OP_TEXT,
+                 "{%m:%m,%m:[{%m:%m,%m:%zu}]}",  //
+                 MG_ESC("method"), MG_ESC("Stream.Add"), MG_ESC("params"),
+                 MG_ESC("key"), MG_ESC("ram_used"), MG_ESC("value"),
+                 hal_ram_used());
   }
 }
 
@@ -129,6 +142,7 @@ int main(void) {
   for (;;) {
     mg_mgr_poll(&mgr, 0);
     blink_task();
+    report_task();
   }
 
   return 0;

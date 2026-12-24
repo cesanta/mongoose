@@ -17,6 +17,10 @@
 #define MG_OTA MG_OTA_STM32H5     // MG_OTA required for LFS, for flash usage
 #define MG_ENABLE_LINES 1
 
+#define MG_ENABLE_MDASH 0
+#define MG_MDASH_KEY ""
+#define MG_FIRMWARE_VERSION "h563.1.0.0"
+
 // #define MG_DRIVER_MDC_CR 4   // RMII MDC clock divider, from 0 to 4
 // #define MG_TCPIP_PHY_ADDR 0  // PHY address
 
