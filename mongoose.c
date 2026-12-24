@@ -7750,9 +7750,8 @@ static const char *mg_mdash_ca_pem =
     "emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=\n"
     "-----END CERTIFICATE-----\n";
 
-static struct mg_connection *mg_mdash_conn = NULL;
+struct mg_connection *mg_mdash_conn = NULL;
 // static struct mg_str mg_mdash_key;
-// static void mg_connection *mg_mdash_conn = NULL;
 
 static void mg_mdash_fn(struct mg_connection *c, int ev, void *ev_data) {
   if (ev == MG_EV_CONNECT) {
@@ -7920,6 +7919,7 @@ void mg_mdash_free(struct mg_mgr *mgr) {
 }
 
 #else
+struct mg_connection *mg_mdash_conn = NULL;
 void mg_mdash_init(struct mg_mgr *mgr) {
   (void) mgr;
 }
