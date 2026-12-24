@@ -329,8 +329,9 @@
       reader.onload = function () {
         const url = is_ota ? 'api/ota' : `fs/${el.dataset.upload}/${encodeURIComponent(f.name)}`;
         let begin = Date.now(), body = reader.result, ok = false;
+        const headers = is_ota ? {'Mongoose-OTA': el.dataset.ota} : {};
         // console.log(2, url, body);
-        fetch(url, { method: 'POST', body })
+        fetch(url, { method: 'POST', headers, body })
           .then(r => { ok = r.ok; })
           .catch(() => true)
           .finally(() => {
