@@ -24,6 +24,7 @@ void SystemInit(void) {  // Called automatically by startup code
   while ((RCC->CFGR & 12) == 0) spin(1);            // Wait until done
 
   RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;    // Enable SYSCFG
+  (void) RCC->APB2ENR;  // Delay after an RCC peripheral clock enabling
   rng_init();                              // Initialise random number generator
   SysTick_Config(SystemCoreClock / 1000);  // Sys tick every 1ms
 }
