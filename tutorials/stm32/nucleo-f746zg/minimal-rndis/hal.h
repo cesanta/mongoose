@@ -63,6 +63,7 @@ static inline void gpio_init(uint16_t pin, uint8_t mode, uint8_t type,
   GPIO_TypeDef *gpio = gpio_bank(pin);
   uint8_t n = (uint8_t) (PINNO(pin));
   RCC->AHB1ENR |= BIT(PINBANK(pin));  // Enable GPIO clock
+  (void) RCC->AHB1ENR;  // Delay after an RCC peripheral clock enabling
   SETBITS(gpio->OTYPER, 1UL << n, ((uint32_t) type) << n);
   SETBITS(gpio->OSPEEDR, 3UL << (n * 2), ((uint32_t) speed) << (n * 2));
   SETBITS(gpio->PUPDR, 3UL << (n * 2), ((uint32_t) pull) << (n * 2));
@@ -143,6 +144,7 @@ static inline void usb_init(void) {
 
 static inline void rng_init(void) {
   RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;
+  (void) RCC->AHB2ENR;  // Delay after an RCC peripheral clock enabling
   RNG->CR |= RNG_CR_RNGEN;
 }
 static inline uint32_t rng_read(void) {
