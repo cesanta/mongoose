@@ -352,14 +352,17 @@ done:
 }
 
 static bool snmp_encode(const struct snmp_req *req, struct snmp_resp *resp) {
-  uint8_t hdr[22] = {0xa2, 0x82, 0, 0};  // Response, request ID, errors, list
+  uint8_t *hdr;
   size_t n = 4 + req->id.len, ofs[] = {0, 0};
+  // Reserve space for the complete request ID TLV, including its BER length.
+  if (mg_iobuf_add(&resp->io, 0, NULL, n + 10) != n + 10) return false;
+  hdr = resp->io.buf;
+  hdr[0] = 0xa2, hdr[1] = 0x82;
   memcpy(hdr + 4, req->id.buf, req->id.len);
   memcpy(hdr + n, "\x02\x01\x00\x02\x01\x00\x30\x82\x00\x00", 10);
   hdr[n + 2] = (uint8_t) resp->err;
   hdr[n + 5] = (uint8_t) (resp->bad < 128 ? resp->bad : 0);
   ofs[1] = n + 6;
-  if (mg_iobuf_add(&resp->io, 0, hdr, n + 10) != n + 10) return false;
   snmp_len(&resp->io, ofs, 2);
   return true;
 }
