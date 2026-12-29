@@ -239,8 +239,8 @@ static void P256_mod_n_inv(uint32_t out[8], const uint32_t in[8]) {
         uint32_t matrix[4]; // element range: [-2^30, 2^31] (negative numbers are stored in two's complement form)
         
         // Decode f and g into two's complement representation and use the lowest 32 bits in the P256_divsteps2_31 calculation
-        uint32_t negate_f = state[i % 2].fg[0].flip_sign;
-        uint32_t negate_g = state[i % 2].fg[1].flip_sign;
+        uint32_t negate_f = (uint32_t) state[i % 2].fg[0].flip_sign;
+        uint32_t negate_g = (uint32_t) state[i % 2].fg[1].flip_sign;
         delta = P256_divsteps2_31(delta, (state[i % 2].fg[0].signed_value[0] ^ negate_f) - negate_f, (state[i % 2].fg[1].signed_value[0] ^ negate_g) - negate_g, matrix);
         
         // "Jump step", calculates the new f and g values that applies after 31 divstep2 iterations
@@ -254,7 +254,7 @@ static void P256_mod_n_inv(uint32_t out[8], const uint32_t in[8]) {
     }
     // Calculates val^-1 = sgn(f) * v * 2^-744, where v is the "top-right corner" of the resulting T24*T23*...*T1 matrix.
     // In this implementation, at this point x contains v * 2^-744.
-    P256_negate_mod_n_if(out, &state[0].xy[0].value[0], (state[0].xy[0].flip_sign ^ state[0].fg[0].flip_sign ^ state[0].fg[0].signed_value[8]) & 1);
+    P256_negate_mod_n_if(out, &state[0].xy[0].value[0], ((uint32_t)(state[0].xy[0].flip_sign ^ state[0].fg[0].flip_sign) ^ state[0].fg[0].signed_value[8]) & 1);
 }
 
 // Constant time abs
@@ -263,8 +263,8 @@ static inline uint32_t abs_int(int8_t a) {
     uint32_t mask = a_u >> 31;
     mask |= mask << 1;
     mask |= mask << 2;
-    uint32_t result = (-a) & mask;
-    result |= a & (mask ^ 0xf);
+    uint32_t result = (-a_u) & mask;
+    result |= a_u & (mask ^ 0xf);
     return result;
 }
 
@@ -285,7 +285,7 @@ static void scalarmult_variable_base(uint32_t output_mont_x[8], uint32_t output_
         // Extract 4 bits
         e[i] = (scalar2[i / 8] >> ((i % 8) * 4)) & 0xf;
         // If even, subtract 2^4 from e[i - 1] and add 1 to e[i]
-        e[i - 1] -= (int8_t) (((e[i] & 1) ^ 1) << 4);
+        e[i - 1] = (int8_t) (e[i - 1] - (((e[i] & 1) ^ 1) << 4));
         e[i] |= 1;
     }
     
@@ -305,7 +305,7 @@ static void scalarmult_variable_base(uint32_t output_mont_x[8], uint32_t output_
     uint32_t current_point[3][8];
     
     // e[63] is never negative
-    P256_select_point(current_point, (uint32_t*)table, 3, e[63] >> 1);
+    P256_select_point(current_point, (uint32_t*)table, 3, (uint32_t)e[63] >> 1);
     
     for (uint32_t i = 63; i --> 0;) {
         for (int j = 3; j >= 0; j--) {
