@@ -18,9 +18,17 @@ static void cb(struct mg_connection *c, int ev, void *ev_data) {
     opts.cert = s_crt;
     opts.key = s_key;
     mg_tls_init(c, &opts);
+#ifdef MULTIREC_INTEROP
+  } else if (ev == MG_EV_WRITE) {
+    MG_INFO(("%lu wrote %ld plaintext bytes", c->id, *(long *) ev_data));
+#endif
   } else if (ev == MG_EV_HTTP_MSG) {
     struct mg_http_message *hm = (struct mg_http_message *) ev_data;
     struct mg_http_serve_opts opts;
+#ifdef MULTIREC_INTEROP
+    MG_INFO(("%lu %.*s %.*s", c->id, (int) hm->method.len, hm->method.buf,
+             (int) hm->uri.len, hm->uri.buf));
+#endif
     memset(&opts, 0, sizeof(opts));
     opts.root_dir = s_root_dir;
     if (mg_match(hm->uri, mg_str("/thefile"), NULL)) {

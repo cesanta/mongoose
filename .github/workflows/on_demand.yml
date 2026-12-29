@@ -5,14 +5,45 @@ env:
   IPV6: 0
 jobs:
 
-  p256_assembly:
-    runs-on: ubuntu-24.04
-    name: P256 Cortex-M
+  multirec:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ssl: [MBEDTLS, WOLFSSL]
+    name: mip_tap_test multirec SSL=${{ matrix.ssl }}
+    env:
+      SSL: ${{ matrix.ssl }}
+      IPV6: 1
+      TFLAGS: -DMQTT_HOST -DIPV6_NOROUTING -DNO_ABORT -DMULTIREC_INTEROP
     steps:
     - uses: actions/checkout@v5
       with: { fetch-depth: 2 }
-    - run: sudo apt -y update && sudo apt -y install gcc-arm-none-eabi qemu-system-arm
-    - run: make -C test/p256_assembly CFLAGS_EXTRA='-Wno-sign-conversion -Wno-conversion'
+    - run: sudo apt -y update && sudo apt -y install libmbedtls-dev libwolfssl-dev tcpdump
+    - name: Build wolfSSL
+      if: matrix.ssl == 'WOLFSSL'
+      run: |
+        sudo apt -y install autoconf automake libtool
+        git clone --depth 1 --branch v5.9.1-stable https://github.com/wolfSSL/wolfssl
+        cd wolfssl
+        ./autogen.sh
+        ./configure --prefix="$GITHUB_WORKSPACE/wolfssl-install" --enable-all
+        make -j"$(nproc)"
+        make install
+        echo "WOLFSSL=$GITHUB_WORKSPACE/wolfssl-install" >> "$GITHUB_ENV"
+        echo "LD_LIBRARY_PATH=$GITHUB_WORKSPACE/wolfssl-install/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+        echo "TFLAGS=$TFLAGS -DWOLFSSL_USE_OPTIONS_H" >> "$GITHUB_ENV"
+    - run: |
+        source ./test/setup_ga_network.sh ; sed -i -e "s/127.0.0.1//" test/mosquitto.conf; cat test/mosquitto.conf; ./test/setup_mqtt_server.sh
+        sudo tcpdump -i "$TAP" -Z "$(id -un)" -U -w tlshelper.pcap tcp port 8443 &
+        capture=$!
+        trap 'sudo kill -TERM "$capture"; wait "$capture" || true' EXIT
+        make -C test mip_tap_test
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: tlshelper-${{ matrix.ssl }}
+        path: tlshelper.pcap
 
 
 #  macos:
