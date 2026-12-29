@@ -19092,6 +19092,12 @@ struct tls_data {
 #define TLS_RECHDR_SIZE 5  // 1 byte type, 2 bytes version, 2 bytes length
 #define TLS_MSGHDR_SIZE 4  // 1 byte type, 3 bytes length
 
+#if MG_ENABLE_CHACHA20
+#define MG_TLS_MAX_TX_RECS 0xffffffffUL  // Prevent 32-bit sequence wrap
+#else
+#define MG_TLS_MAX_TX_RECS (1UL << 24)  // AES-GCM, RFC 9846 5.5
+#endif
+
 #ifdef MG_TLS_SSLKEYLOGFILE
 #include <stdio.h>
 static void mg_ssl_key_log(const char *label, uint8_t client_random[32],
@@ -19509,6 +19515,7 @@ static int mg_tls_recv_record(struct mg_connection *c) {
     mg_error(c, "wrong size");
     return -1;
   }
+  if (seq == 0xffffffffUL) return MG_IO_ERR;  // prevent seq wraparound
 
   memmove(nonce, iv, sizeof(nonce));
   nonce[8] ^= (uint8_t) ((seq >> 24) & 255U);
@@ -21911,6 +21918,8 @@ long mg_tls_send(struct mg_connection *c, const void *buf, size_t len) {
     if (len > MG_IO_SIZE) len = MG_IO_SIZE;
     for (i = 0; i < len; i += rs) {  // Split into records, send them at once
       size_t m = len - i < rs ? len - i : rs;
+      if ((c->is_client ? tls->enc.cseq : tls->enc.sseq) >= MG_TLS_MAX_TX_RECS)
+        return MG_IO_ERR;  // prevent seq wraparound / conservative AES/GCM
       if (!mg_tls_encrypt(c, (const uint8_t *) buf + i, m, MG_TLS_APP_DATA))
         return 0;  // returning 0 means an OOM condition (iobuf couldn't
                    // resize), yet this is so far recoverable, let the caller
