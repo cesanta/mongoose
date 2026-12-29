@@ -504,8 +504,10 @@ static void test_http_server(struct mg_mgr *mgr) {
 #endif
 }
 
-#if MG_TLS && defined(__linux__) && MG_TLS != MG_TLS_MBED && \
-    MG_TLS != MG_TLS_WOLFSSL
+#if MG_TLS && defined(__linux__) && \
+    (MG_TLS != MG_TLS_MBED || defined(MBEDTLS_SSL_PROTO_TLS1_3)) && \
+    (MG_TLS != MG_TLS_WOLFSSL || defined(MULTIREC_INTEROP))
+#define HAVE_MULTIREC_TEST
 struct trunc_data {
   size_t received;
   bool closed;
@@ -539,16 +541,7 @@ static void test_tls(struct mg_mgr *mgr) {
   }
   printf("HOST_IP: %s\n", host_ip);
   printf("NO SIMPLE TLS TEST, no known way to connect to ourselves and no server in HOST_IP\n");
-#if defined(__linux__) && (MG_TLS == MG_TLS_MBED || MG_TLS == MG_TLS_WOLFSSL)
-  // Mbed TLS versions without TLS 1.3 are skipped; current TLS 1.3-capable
-  // versions report handshake success but no application data. wolfSSL
-  // rejects the helper's legacy session-ID echo. Investigate separately.
-  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, backend interoperability\n");
-  (void) cmpbody("", "");
-  (void) mgr;
-  (void) buf;
-  (void) data;
-#elif defined(__linux__)
+#ifdef HAVE_MULTIREC_TEST
   char url[256];
   if (access("./tlshelper_server", X_OK) == 0) { // Fire a Mongoose TLS server
     // The server returns small TLS records in a single TCP segment and closes
@@ -581,7 +574,7 @@ static void test_tls(struct mg_mgr *mgr) {
     printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, tlshelper_server NOT PRESENT\n");
   }
 #else
-  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, not a known TLS 1.3 stack\n");
+  printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, unsupported platform or backend\n");
   (void) cmpbody("", "");
   (void) mgr;
   (void) buf;

@@ -1687,8 +1687,9 @@ static void test_http_404(void) {
   ASSERT(mgr.conns == NULL);
 }
 
-#if MG_TLS && defined(__linux__) && MG_TLS != MG_TLS_MBED && \
-    MG_TLS != MG_TLS_WOLFSSL
+#if MG_TLS && defined(__linux__) && MG_TLS != MG_TLS_WOLFSSL && \
+    (MG_TLS != MG_TLS_MBED || defined(MBEDTLS_SSL_PROTO_TLS1_3))
+#define HAVE_MULTIREC_TEST
 struct trunc_data {
   size_t received;
   bool closed;
@@ -1754,10 +1755,8 @@ static void test_tls(void) {
   s_fetch_polls = 100;
 
 #if defined(__linux__)
-#if MG_TLS == MG_TLS_MBED || MG_TLS == MG_TLS_WOLFSSL
-  // Mbed TLS versions without TLS 1.3 are skipped; current TLS 1.3-capable
-  // versions report handshake success but no application data. wolfSSL
-  // rejects the helper's legacy session-ID echo. Investigate separately.
+#ifndef HAVE_MULTIREC_TEST
+  // The helper requires TLS 1.3 and wolfSSL rejects its legacy session-ID echo.
   printf("SKIPPED TLS MULTIPLE/TRUNCATED RECORDS TEST, backend interoperability\n");
 #else
   if (access("./tlshelper_server", X_OK) == 0) {
