@@ -1038,7 +1038,6 @@ static void rx_ndp_ra(struct mg_tcpip_if *ifp, struct pkt *pkt) {
   if (pkt->pay.len < sizeof(*ra)) return;
   if (ifp->state6 == MG_TCPIP_STATE_UP) {
     MG_DEBUG(("Received NDP RA"));  // fill gw6 address if RFC-4861 6.1.2
-    if (memcmp(pkt->ip6->src, locpx, 8) != 0 || pkt->ip6->hops != 255) return;
     // parse options
     while (opt_left >= 2) {
       uint8_t type = opts[0], len = opts[1];
@@ -1101,6 +1100,7 @@ static void rx_ndp_ra(struct mg_tcpip_if *ifp, struct pkt *pkt) {
 }
 
 static void rx_icmp6(struct mg_tcpip_if *ifp, struct pkt *pkt) {
+  bool ndp_valid = pkt->icmp6->code == 0 && pkt->ip6->hops == 255;
   if (!icmp6csum_ok(pkt->ip6, pkt->icmp6, sizeof(*pkt->icmp6) + pkt->pay.len))
     return;
   switch (pkt->icmp6->type) {
@@ -1124,13 +1124,14 @@ static void rx_icmp6(struct mg_tcpip_if *ifp, struct pkt *pkt) {
       }
     } break;
     case 134:  // Router Advertisement
-      if (pkt->icmp6->code == 0) rx_ndp_ra(ifp, pkt); // RFC-4861 6.1.2
+      if (ndp_valid && memcmp(pkt->ip6->src, locpx, 8) == 0)  // RFC-4861 6.1.2
+        rx_ndp_ra(ifp, pkt);
       break;
     case 135:  // Neighbor Solicitation
-      rx_ndp_ns(ifp, pkt);
+      if (ndp_valid) rx_ndp_ns(ifp, pkt);  // RFC-4861 7.1.1
       break;
     case 136:  // Neighbor Advertisement
-      rx_ndp_na(ifp, pkt);
+      if (ndp_valid) rx_ndp_na(ifp, pkt);  // RFC-4861 7.1.2
       break;
     default:
       if (mg_log_level >= MG_LL_VERBOSE)
