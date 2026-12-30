@@ -96,6 +96,7 @@ static inline void hal_gpio_init(uint16_t pin, uint8_t mode, uint8_t type,
   GPIO_TypeDef *gpio = hal_gpio_bank(pin);
   uint8_t n = (uint8_t) (PINNO(pin));
   RCC->AHB4ENR |= BIT(PINBANK(pin));  // Enable GPIO clock
+  (void) RCC->AHB4ENR;  // Delay after an RCC peripheral clock enabling
   CLRSET(gpio->OTYPER, 1UL << n, ((uint32_t) type) << n);
   CLRSET(gpio->OSPEEDR, 3UL << (n * 2), ((uint32_t) speed) << (n * 2));
   CLRSET(gpio->PUPDR, 3UL << (n * 2), ((uint32_t) pull) << (n * 2));
@@ -191,6 +192,7 @@ static inline uint8_t hal_uart_read_byte(USART_TypeDef *uart) {
 static inline void hal_rng_init(void) {
   RCC->D2CCIP2R |= RCC_D2CCIP2R_RNGSEL_0;  // RNG clock source pll1_q_ck
   RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;       // Enable RNG clock
+  (void) RCC->AHB2ENR;  // Delay after an RCC peripheral clock enabling
   RNG->CR = RNG_CR_RNGEN;                  // Enable RNG
 }
 
@@ -208,7 +210,6 @@ static inline void hal_ethernet_init(void) {
     hal_gpio_init(pins[i], HAL_GPIO_MODE_AF, HAL_GPIO_OTYPE_PUSH_PULL,
         HAL_GPIO_SPEED_INSANE, HAL_GPIO_PULL_NONE, 11);  // 11 is the Ethernet function
   }
-  RCC->APB4ENR |= RCC_APB4ENR_SYSCFGEN;         // Enable SYSCFG
   CLRSET(SYSCFG->PMCR, 7 << 21, 4 << 21);       // Use RMII (12.3.1)
   RCC->AHB1ENR |= BIT(15) | BIT(16) | BIT(17);  // Enable Ethernet clocks
   NVIC_EnableIRQ(ETH_IRQn);                     // Setup Ethernet IRQ handler
@@ -235,6 +236,8 @@ static inline void hal_clock_init(void) {
   PWR->D3CR |= BIT(15) | BIT(14);              // Select VOS1
   uint32_t f = PWR->D3CR;  // fake read to wait for bus clocking
   while ((PWR->CSR1 & BIT(13)) == 0) spin(1);  // ACTVOSRDY
+  RCC->APB4ENR |= RCC_APB4ENR_SYSCFGEN;        // Enable SYSCFG
+  (void) RCC->APB4ENR;  // Delay after an RCC peripheral clock enabling
   SYSCFG->PWRCR |= BIT(0);                     // ODEN
   f = SYSCFG->PWRCR;
   while ((PWR->CSR1 & BIT(13)) == 0) spin(1);  // ACTVOSRDY

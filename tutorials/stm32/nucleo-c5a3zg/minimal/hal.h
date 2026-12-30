@@ -72,6 +72,7 @@ static inline void hal_gpio_init(uint16_t pin, uint8_t mode, uint8_t type,
   GPIO_TypeDef *gpio = hal_gpio_bank(pin);
   uint8_t n = (uint8_t) (PINNO(pin));
   RCC->AHB2ENR |= BIT(PINBANK(pin));  // Enable GPIO clock
+  (void) RCC->AHB2ENR;  // Delay after an RCC peripheral clock enabling
   CLRSET(gpio->OTYPER, 1UL << n, ((uint32_t) type) << n);
   CLRSET(gpio->OSPEEDR, 3UL << (n * 2), ((uint32_t) speed) << (n * 2));
   CLRSET(gpio->PUPDR, 3UL << (n * 2), ((uint32_t) pull) << (n * 2));
@@ -124,6 +125,7 @@ static inline uint8_t hal_uart_read_byte(USART_TypeDef *uart) {
 static inline void hal_rng_init(void) {
   CLRSET(RCC->CCIPR2, RCC_CCIPR2_CK48SEL_Msk, RCC_CCIPR2_CK48SEL_1);
   RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;  // Enable RNG AHB clock
+  (void) RCC->AHB2ENR;  // Delay after an RCC peripheral clock enabling
   RNG->CR |= RNG_CR_RNGEN;            // Enable RNG
 }
 
@@ -141,6 +143,7 @@ static inline void hal_ethernet_init(void) {
   }
   NVIC_EnableIRQ(ETH1_IRQn);          // Setup Ethernet IRQ handler
   RCC->APB3ENR |= RCC_APB3ENR_SBSEN;  // Enable SBS clock
+  (void) RCC->APB3ENR;  // Delay after an RCC peripheral clock enabling
   CLRSET(SBS->PMCR, SBS_PMCR_ETH1_SEL_PHY_Msk, SBS_PMCR_ETH1_SEL_PHY_2);  // RMII
   RCC->AHB1ENR |= RCC_AHB1ENR_ETH1CKEN | RCC_AHB1ENR_ETH1EN |
                   RCC_AHB1ENR_ETH1TXEN | RCC_AHB1ENR_ETH1RXEN;

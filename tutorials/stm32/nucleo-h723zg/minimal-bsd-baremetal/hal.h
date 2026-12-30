@@ -79,6 +79,7 @@ static inline void hal_gpio_init(uint16_t pin, uint8_t mode, uint8_t type,
   GPIO_TypeDef *gpio = hal_gpio_bank(pin);
   uint8_t n = (uint8_t) (PINNO(pin));
   RCC->AHB4ENR |= BIT(PINBANK(pin));  // Enable GPIO clock
+  (void) RCC->AHB4ENR;  // Delay after an RCC peripheral clock enabling
   CLRSET(gpio->OTYPER, 1UL << n, ((uint32_t) type) << n);
   CLRSET(gpio->OSPEEDR, 3UL << (n * 2), ((uint32_t) speed) << (n * 2));
   CLRSET(gpio->PUPDR, 3UL << (n * 2), ((uint32_t) pull) << (n * 2));
@@ -137,6 +138,7 @@ static inline uint8_t hal_uart_read_byte(USART_TypeDef *uart) {
 // Enable at SystemInit. (STM32CubeMX) It won't work with a 275MHz (AHB)
 static inline void hal_rng_init(void) {
   RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;  // Enable RNG AHB clock (hal_rng_hclk)
+  (void) RCC->AHB2ENR;  // Delay after an RCC peripheral clock enabling
   // 39.6.2 Table 320 init
   RNG->CR = RNG_CR_CONDRST | (0x0F << RNG_CR_RNG_CONFIG1_Pos) |
             (0 << RNG_CR_RNG_CONFIG2_Pos) | (0xD << RNG_CR_RNG_CONFIG3_Pos);
@@ -212,6 +214,7 @@ static inline void hal_clock_init(void) {
   while ((RCC->CFGR & (7 << 3)) != (3 << 3)) (void) 0;  // Wait until done
   FLASH->ACR = HAL_FLASH_LATENCY;             // default is larger
   RCC->APB4ENR |= RCC_APB4ENR_SYSCFGEN;       // Enable SYSCFG
+  (void) RCC->APB4ENR;  // Delay after an RCC peripheral clock enabling
   while ((RCC->CR & RCC_CR_HSI48RDY) == 0) (void) 0;  // Make sure HSI48 is ready
   SystemCoreClock = SYS_FREQUENCY;         // Update SystemCoreClock global var
   SysTick_Config(SystemCoreClock / 1000);  // Sys tick every 1ms

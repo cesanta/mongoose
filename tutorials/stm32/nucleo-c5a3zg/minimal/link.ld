@@ -14,12 +14,12 @@ SECTIONS {
   .rodata   : { *(.rodata*) }           > flash
 
   /* Copy and zero tables for the CMSIS startup code, see __cmsis_start() */
-  .copy.table : {
+  .copy.table : ALIGN(4) {
     __copy_table_start__ = .;
     LONG(LOADADDR(.data)) LONG(ADDR(.data)) LONG(SIZEOF(.data) / 4)
     __copy_table_end__ = .;
   } > flash
-  .zero.table : {
+  .zero.table : ALIGN(4) {
     __zero_table_start__ = .;
     LONG(ADDR(.bss)) LONG(SIZEOF(.bss) / 4)
     __zero_table_end__ = .;

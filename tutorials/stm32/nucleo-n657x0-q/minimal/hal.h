@@ -248,6 +248,7 @@ static inline unsigned int hal_div2prescval(unsigned int div) {
 
 static inline bool hal_rng_init(void) {
   RCC->AHB3ENR |= RCC_AHB3ENR_RNGEN;
+  (void) RCC->AHB3ENR;  // Delay after an RCC peripheral clock enabling
   RNG->CR &= ~RNG_CR_RNGEN;
   CLRSET(RNG->CR, RNG_CR_CED | RNG_CR_CONDRST, RNG_CR_CONDRST);
   RNG->CR &= ~RNG_CR_CONDRST;
