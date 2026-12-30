@@ -1692,6 +1692,7 @@ static void test_icmp6_basics(void) {
   ASSERT(icmp6csum_ok(i, icmp6, mg_ntohs(i->plen)));
 
   // Neighbor Solicitation
+  ip6.hops = 255;
   memset(payload, 0, sizeof(payload));
   memcpy(payload + 4, mif.ip6, 16);
   payload[20] = 1;  // source hwaddr
