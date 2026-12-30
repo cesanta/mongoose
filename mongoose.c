@@ -3681,7 +3681,10 @@ struct mg_fs mg_fs_packed = {
 #endif
 
 #if MG_ENABLE_LFS
-#include <dirent.h>
+// Implemented in lfs.c. Do not include dirent.h: bare metal toolchains lack it
+DIR *opendir(const char *name);
+struct dirent *readdir(DIR *dir);
+int closedir(DIR *dir);
 #endif
 
 static int p_stat(const char *path, size_t *size, time_t *mtime) {
