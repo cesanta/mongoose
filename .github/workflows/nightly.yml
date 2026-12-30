@@ -97,7 +97,7 @@ jobs:
     - uses: actions/checkout@v5
       with: { fetch-depth: 2 }
     - run: sudo apt -y update && sudo apt -y install gcc-arm-none-eabi qemu-system-arm
-    - run: make -C test/p256_assembly CFLAGS_EXTRA='-Wno-sign-conversion -Wno-conversion'
+    - run: make -C test/p256_assembly
 
   mip:
     runs-on: ubuntu-latest
