@@ -1964,6 +1964,22 @@ static void mg_dash_handle_add(struct mg_connection *c, struct mg_dash *dash,
   }
 }
 
+static void mg_dash_handle_ota(struct mg_connection *c, struct mg_dash *dash,
+                               struct mg_dash_user *u,
+                               struct mg_http_message *hm) {
+  struct mg_str *name = mg_http_get_header(hm, "Mongoose-OTA");
+  struct mg_field_set *set;
+  if (name != NULL && name->len > 0 &&
+      (set = mg_dash_find_field_set(dash, *name)) != NULL && set->fn != NULL &&
+      set->fn(MG_DASH_OTA, u)) {
+    mg_http_stream_body(c, hm, mg_http_ota_cb, NULL);
+    return;
+  }
+  mg_http_reply(c, 403, MG_JSON_HEADERS, "Not Authorised\n");
+  ((struct mg_dash_cdata *) c->data)->marker = CONN_HANDLED;
+  mg_log_http_req(c, hm);
+}
+
 static void mg_serve_fs(struct mg_connection *c, struct mg_http_message *hm,
                         struct mg_dash_user *u, bool stream) {
   struct mg_dash *dash = (struct mg_dash *) c->fn_data;
@@ -2016,9 +2032,8 @@ void mg_dash_ev_handler(struct mg_connection *c, int ev, void *ev_data) {
       mg_serve_fs(c, hm, u, true);
       return;  // Important - the serve_fs() call can invalidate hm
     } else if (mg_match(hm->uri, mg_str("/api/ota"), NULL)) {
-      // Authenticated above. Streaming owns the connection and c->data.
-      mg_http_stream_body(c, hm, mg_http_ota_cb, NULL);
-      return;
+      mg_dash_handle_ota(c, dash, u, hm);
+      return;  // The OTA stream can invalidate hm and take over c->data
     }
     if (d->marker != '\0') mg_log_http_req(c, hm);
   } else if (ev == MG_EV_HTTP_MSG && d->marker != '\0') {

@@ -127,6 +127,7 @@ static char s_ota_url[100] = "https://my-product.com/ota.json";
 static bool s_graph_report = true;  // Send real-time graph values
 
 static bool settings_fn(enum mg_dash_op op, struct mg_dash_user *u) {
+  if (op == MG_DASH_OTA) return u->level >= 7;
   if (u->level < 3) return false;
   if (op == MG_DASH_READ) {
     s_log_level = mg_log_level;
@@ -235,6 +236,8 @@ static bool graph_fn(enum mg_dash_op op, struct mg_dash_user *u) {
 static struct mg_field_set set_graph = {"graph", fields_graph, graph_fn,
                                          NULL,     NULL};
 
+// These credentials and access levels are for this demo only. Applications
+// define their own authentication and authorization policy.
 static int authenticate(char *user, size_t userlen, const char *pass) {
   int level = 0;  // Authentication failure
   if (strcmp(pass, "admin") == 0) {
